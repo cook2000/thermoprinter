@@ -13,8 +13,11 @@
  *
  * Endpunkte:
  *   GET  /health    → {ok, models}
- *   POST /generate  → JSON {prompt, suffix, translate, model, steps, seed}
- *                     Antwort {image (data-URL), prompt, translated, model, ms, seed}
+ *   POST /translate → JSON {prompt, translate} → {translated, via, ms}  (nur übersetzen)
+ *   POST /generate  → JSON {prompt, suffix, translate, english?, model, steps}
+ *                     Antwort {image (data-URL), prompt, translated, via, model, ms, dropped}
+ *   translate: "off" | "simple" | "smart" | "vivid"; english = von Hand korrigierte Übersetzung
+ *   Variable  TRANSLATE_MODEL → optional, anderes Sprachmodell für die Übersetzung
  */
 
 const MODELS = {
@@ -76,6 +79,36 @@ async function toDataUrl(out) {
   return `data:${sniffType(bytes)};base64,${toBase64(bytes)}`;
 }
 
+/* ---------- Übersetzung ----------
+   'off'    = deutscher Text direkt ans Bildmodell
+   'simple' = m2m100 (Wort für Wort, macht z. B. aus „Nilpferd“ „Nile horse“)
+   'smart'  = Sprachmodell übersetzt genau
+   'vivid'  = Sprachmodell übersetzt und schmückt zu einer Bildbeschreibung aus */
+const trMode = v => v === true ? 'smart' : v === false || !v ? 'off' : ['off', 'simple', 'smart', 'vivid'].includes(v) ? v : 'smart';
+const LLMS = ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/meta/llama-3.1-8b-instruct'];
+const EXAMPLES = 'Nilpferd = hippopotamus, Marienkäfer = ladybug, Eichhörnchen = squirrel, Igel = hedgehog, Faultier = sloth, Schildkröte = turtle, Löwenzahn = dandelion, Nashorn = rhinoceros';
+const SYSTEM = {
+  smart: `You translate a German child's idea for a picture into English for an image generator. Translate precisely and use the correct English word for every animal, object and person (for example ${EXAMPLES}). Keep the meaning, add nothing, leave nothing out. If the text is already English, return it unchanged. Answer with the English text only: no quotes, no explanations, no notes.`,
+  vivid: `You turn a German child's idea for a picture into a short English image prompt. First translate precisely, using the correct English word for every animal, object and person (for example ${EXAMPLES}). Then make it a vivid but simple illustration description of at most 35 words: the main subject, what it does, a simple setting. Keep the main subject and all details the child named, stay friendly and cheerful. Answer with the prompt only: no quotes, no explanations.`,
+};
+const clean = s => String(s || '').replace(/^\s*(english|translation|prompt)\s*:\s*/i, '').split('\n').map(l => l.trim()).filter(Boolean)[0]?.replace(/^["'„“]+|["'“”]+$/g, '').slice(0, 400) || '';
+async function translate(env, text, mode) {
+  if (mode === 'simple') {
+    const r = await env.AI.run('@cf/meta/m2m100-1.2b', { text, source_lang: 'german', target_lang: 'english' });
+    return { text: (r && r.translated_text) || '', via: 'm2m100' };
+  }
+  const models = [env.TRANSLATE_MODEL, ...LLMS].filter(Boolean);
+  let last;
+  for (const m of models) {
+    try {
+      const r = await env.AI.run(m, { messages: [{ role: 'system', content: SYSTEM[mode] || SYSTEM.smart }, { role: 'user', content: text }], max_tokens: 120, temperature: 0.2 });
+      const out = clean(typeof r === 'string' ? r : r && (r.response ?? r.result?.response ?? r.choices?.[0]?.message?.content));
+      if (out) return { text: out, via: m.split('/').pop() };
+    } catch (e) { last = e; }
+  }
+  throw last || new Error('Übersetzung leer');
+}
+
 async function checkLimit(env) {
   const max = parseInt(env.DAILY_LIMIT || '0', 10);
   if (!max || !env.LIMITS) return { ok: true };
@@ -94,7 +127,8 @@ export default {
     if (env.APP_TOKEN && req.headers.get('x-app-token') !== env.APP_TOKEN) return json({ error: 'bad_token' }, 401, cors.headers);
 
     if (url.pathname === '/health') return json({ ok: true, models: Object.keys(MODELS), ai: !!env.AI }, 200, cors.headers);
-    if (url.pathname !== '/generate' || req.method !== 'POST') return json({ error: 'not_found' }, 404, cors.headers);
+    const isGen = url.pathname === '/generate', isTr = url.pathname === '/translate';
+    if (!(isGen || isTr) || req.method !== 'POST') return json({ error: 'not_found' }, 404, cors.headers);
     if (!env.AI) return json({ error: 'no_ai_binding' }, 500, cors.headers);
 
     let body;
@@ -105,17 +139,28 @@ export default {
     // Geprüft wird nur, was das Kind sagt/schreibt – die festen Ergänzungen enthalten bewusst Wörter wie „nothing scary“
     const hitWord = blockedWord(prompt);
     if (hitWord) return json({ error: 'blocked', word: hitWord }, 400, cors.headers);
+    const mode = trMode(body.translate);
+
+    // Nur übersetzen (Testseite: „Erst übersetzen“) – zählt nicht zum Tageslimit
+    if (isTr) {
+      const t0 = Date.now();
+      try {
+        const tr = await translate(env, prompt, mode === 'off' ? 'smart' : mode);
+        const hit = tr.text && blockedWord(tr.text);
+        if (hit) return json({ error: 'blocked', word: hit }, 400, cors.headers);
+        return json({ translated: tr.text, via: tr.via, ms: Date.now() - t0 }, 200, cors.headers);
+      } catch (e) { return json({ error: 'ai_failed', message: String((e && e.message) || e).slice(0, 300) }, 502, cors.headers); }
+    }
 
     const lim = await checkLimit(env);
     if (!lim.ok) return json({ error: 'daily_limit', max: lim.max }, 429, cors.headers);
 
     const t0 = Date.now();
-    let translated = null;
+    let translated = null, via = null;
     try {
-      if (body.translate) {
-        const tr = await env.AI.run('@cf/meta/m2m100-1.2b', { text: prompt, source_lang: 'german', target_lang: 'english' });
-        translated = (tr && tr.translated_text) || null;
-      }
+      const given = String(body.english || '').trim().slice(0, 400);
+      if (given) { translated = given; via = 'von Hand'; }
+      else if (mode !== 'off') { const tr = await translate(env, prompt, mode); translated = tr.text; via = tr.via; }
       const hitTr = translated && blockedWord(translated);
       if (hitTr) return json({ error: 'blocked', word: hitTr }, 400, cors.headers);
 
@@ -136,7 +181,7 @@ export default {
         }
       }
       const image = await toDataUrl(out);
-      return json({ image, prompt: full, translated, model: modelKey, ms: Date.now() - t0, dropped, today: lim.n || null }, 200, cors.headers);
+      return json({ image, prompt: full, translated, via, model: modelKey, ms: Date.now() - t0, dropped, today: lim.n || null }, 200, cors.headers);
     } catch (e) {
       return json({ error: 'ai_failed', message: String((e && e.message) || e).slice(0, 300) }, 502, cors.headers);
     }

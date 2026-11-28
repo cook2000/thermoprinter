@@ -73,8 +73,16 @@ pre{font:12px/1.4 ui-monospace,Menlo,monospace;background:var(--bg);border-radiu
   </div>
   <p class="mute" id="micHint">Mikrofon: Chrome erkennt die Sprache über Google-Server. Alternative ohne Knopf: Mikrofon auf der Tablet-Tastatur.</p>
   <div class="row">
-    <label><input type="checkbox" id="translate" checked> Auf Englisch übersetzen (Bildmodelle verstehen Englisch besser)</label>
+    <span class="mute">Übersetzung ins Englische:</span>
+    <div class="seg" id="trSeg">
+      <button data-tr="off">Aus</button><button data-tr="simple">Einfach</button><button data-tr="smart">Klug</button><button data-tr="vivid">Klug + ausschmücken</button>
+    </div>
+    <button id="bTr">Erst übersetzen</button>
   </div>
+  <p class="mute" id="trHint"></p>
+  <label id="enRow" style="display:grid;gap:6px" hidden>Englisch – wird so verwendet, du kannst es korrigieren:
+    <input type="text" id="english">
+  </label>
 </section>
 
 <section>
@@ -108,6 +116,7 @@ pre{font:12px/1.4 ui-monospace,Menlo,monospace;background:var(--bg);border-radiu
     <span class="mute">Ansicht:</span>
     <div class="seg" id="viewSeg"><button data-view="orig" aria-pressed="true">Original</button><button data-view="hd">Wie gedruckt: Schön</button><button data-view="fast">Wie gedruckt: Schnell</button></div>
   </div>
+  <p id="understood" style="font-size:19px;font-weight:600;text-align:center" hidden></p>
   <p class="mute" id="info"></p>
   <div class="thumbs" id="thumbs"></div>
 </section>
@@ -121,7 +130,7 @@ pre{font:12px/1.4 ui-monospace,Menlo,monospace;background:var(--bg);border-radiu
 <script src="../render.js"></script>
 <script>
 {
-const $ = id => document.getElementById(id);
+const $ = id => document.getElementById(id), $$ = s => document.querySelectorAll(s);
 const log = m => { const l = $('log'); l.textContent += new Date().toLocaleTimeString() + '  ' + m + '\n'; l.scrollTop = l.scrollHeight; };
 
 /* ---------- Vorgaben (Ergänzungen) ---------- */
@@ -136,7 +145,7 @@ const PRESETS = [
   { id: 'kinder', name: 'Kinderzeichnung', on: false, text: 'crayon drawing like a child made it' },
   { id: 'pixel', name: 'Pixel-Art', on: false, text: 'pixel art, 8-bit, black and white' },
 ];
-let st = { url: '', token: '', translate: true, extra: '', model: 'flux-1-schnell', steps: 4, presets: {} };
+let st = { url: '', token: '', translate: 'smart', extra: '', model: 'flux-1-schnell', steps: 4, presets: {} };
 try { st = { ...st, ...JSON.parse(localStorage.getItem('df_ki') || '{}') }; } catch {}
 const save = () => { try { localStorage.setItem('df_ki', JSON.stringify(st)); } catch {} };
 const preset = p => ({ on: p.on, text: p.text, ...(st.presets[p.id] || {}) });
@@ -153,13 +162,37 @@ function buildChips() {
   }
 }
 const suffix = () => [...PRESETS.filter(p => preset(p).on).map(p => preset(p).text), st.extra].map(s => (s || '').trim()).filter(Boolean).join(', ');
-function showFinal() { $('final').textContent = `[${$('prompt').value.trim() || '…dein Text…'}${st.translate ? ' → Englisch' : ''}], ${suffix()}`; }
+const TR = { off: 'Aus: der deutsche Text geht direkt ans Bildmodell.', simple: 'Einfach: Wort-für-Wort-Übersetzer (m2m100). Schnell, aber z. B. „Nilpferd“ wird „Nile horse“.', smart: 'Klug: ein Sprachmodell übersetzt genau und kennt Tiere und Dinge.', vivid: 'Klug + ausschmücken: übersetzt und macht eine anschauliche Bildbeschreibung daraus. Oft schöner, weicht aber eher ab.' };
+let enFor = null; // zu welchem deutschen Text die Übersetzung im Feld gehört
+const englishNow = () => { const v = $('english').value.trim(); return v && enFor === $('prompt').value.trim() ? v : ''; };
+function showFinal() {
+  const en = englishNow();
+  $('enRow').hidden = !en && enFor === null;
+  if (enFor !== null && enFor !== $('prompt').value.trim()) { $('english').value = ''; enFor = null; $('enRow').hidden = true; }
+  $$('#trSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.tr === st.translate));
+  $('trHint').textContent = TR[st.translate] || '';
+  const head = en ? en : `${$('prompt').value.trim() || '…dein Text…'}${st.translate !== 'off' ? ' → Englisch' : ''}`;
+  $('final').textContent = `[${head}], ${suffix()}`;
+}
 
-$('url').value = st.url; $('token').value = st.token; $('translate').checked = st.translate; $('extra').value = st.extra;
+if (typeof st.translate === 'boolean') st.translate = st.translate ? 'smart' : 'off';
+$('url').value = st.url; $('token').value = st.token; $('extra').value = st.extra;
 $('model').value = st.model; $('steps').value = st.steps;
 $('url').addEventListener('change', e => { st.url = e.target.value.trim().replace(/\/+$/, ''); save(); });
 $('token').addEventListener('change', e => { st.token = e.target.value; save(); });
-$('translate').addEventListener('change', e => { st.translate = e.target.checked; save(); showFinal(); });
+$('trSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; st.translate = b.dataset.tr; save(); showFinal(); });
+$('english').addEventListener('input', showFinal);
+$('bTr').addEventListener('click', async () => {
+  const prompt = $('prompt').value.trim(); $('err').hidden = true;
+  if (!prompt) { $('err').textContent = ERR.empty_prompt(); $('err').hidden = false; return; }
+  $('bTr').disabled = true;
+  try {
+    const j = await call('/translate', { prompt, translate: st.translate === 'off' ? 'smart' : st.translate });
+    $('english').value = j.translated; enFor = prompt; $('enRow').hidden = false; showFinal();
+    log(`Übersetzt (${j.via}, ${j.ms} ms): „${prompt}“ → „${j.translated}“`);
+  } catch (e) { $('err').textContent = e.message; $('err').hidden = false; log('Übersetzen: ' + e.message); }
+  finally { $('bTr').disabled = false; }
+});
 $('extra').addEventListener('input', e => { st.extra = e.target.value; save(); showFinal(); });
 $('model').addEventListener('change', e => { st.model = e.target.value; save(); });
 $('steps').addEventListener('change', e => { st.steps = Math.max(1, Math.min(8, +e.target.value || 4)); save(); });
@@ -211,11 +244,12 @@ async function generate(seed) {
   $('result').innerHTML = '<div class="spin"></div><p class="mute">Das Bild wird gezaubert …</p>';
   const t0 = performance.now();
   try {
-    const j = await call('/generate', { prompt, suffix: suffix(), translate: st.translate, model: st.model, steps: st.steps, seed });
+    const j = await call('/generate', { prompt, suffix: suffix(), translate: st.translate, english: englishNow(), model: st.model, steps: st.steps });
     current = { ...j, input: prompt }; history.unshift(current); if (history.length > 12) history.pop();
     $('viewRow').hidden = false; render(); thumbs();
     $('info').textContent = `${j.model} · ${(j.ms / 1000).toFixed(1)} s im Worker, ${((performance.now() - t0) / 1000).toFixed(1)} s gesamt${j.today ? ' · heute ' + j.today : ''}${j.dropped && j.dropped.length ? ' · vom Modell ignoriert: ' + j.dropped.join(', ') : ''}`;
-    log(`Bild: ${j.model}, ${j.ms} ms${j.translated ? ' · übersetzt: „' + j.translated + '“' : ''}\n          Prompt: ${j.prompt}`);
+    $('understood').textContent = 'Verstanden als: „' + (j.translated || prompt) + '“'; $('understood').hidden = false;
+    log(`Bild: ${j.model}, ${j.ms} ms${j.translated ? ' · übersetzt (' + j.via + '): „' + j.translated + '“' : ''}\n          Prompt: ${j.prompt}`);
     status(true, 'verbunden');
   } catch (e) {
     $('err').textContent = e.message; $('err').hidden = false;
