@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KI-Labor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f6f3ec;--ink:#1d1b18;--mute:#6b655a;--line:#e0d9cb;--acc:#ff2d87;--tint:#ffeaf4;--blue:#2f5bff;--tq:#19d3c5;--ok:#2f9e5b;--bad:#c8371e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 Lexend,system-ui,sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:12px 16px;display:flex;gap:12px;align-items:center}
+header h1{font-size:20px;margin:0;flex:1}
+main{max-width:900px;margin:0 auto;padding:16px;display:grid;gap:16px}
+section{background:#fff;border-radius:20px;padding:18px;display:grid;gap:12px}
+h2{font-size:17px;margin:0}
+p{margin:0}.mute{color:var(--mute);font-size:14px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:48px;padding:0 18px;border-radius:14px;border:2px solid var(--line);background:#fff;cursor:pointer;font-weight:600}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button.blue{background:var(--blue);border-color:var(--blue);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+label{display:flex;gap:8px;align-items:center}
+input[type=text],input[type=password],input[type=url],select,textarea{padding:10px 12px;border-radius:12px;border:2px solid var(--line);background:var(--bg);width:100%}
+textarea{min-height:90px;resize:vertical;font-size:20px}
+.dot{width:12px;height:12px;border-radius:50%;background:#b8b0a1;display:inline-block}.dot.on{background:var(--ok)}.dot.bad{background:var(--bad)}
+.prompt-row{display:grid;grid-template-columns:minmax(0,1fr) 88px;gap:12px;align-items:stretch}
+.mic{border-radius:20px;font-size:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:var(--tq);border-color:var(--tq);color:#06302d}
+.mic.live{background:var(--acc);border-color:var(--acc);color:#fff;animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.6}}
+.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+.chip{border:2px solid var(--line);border-radius:14px;padding:10px;display:grid;gap:6px}
+.chip.on{border-color:var(--acc);background:var(--tint)}
+.chip label{font-weight:700}
+.chip input[type=text]{font-size:13px;padding:6px 8px}
+.final{background:var(--bg);border-radius:12px;padding:10px;font:13px/1.4 ui-monospace,Menlo,monospace;white-space:pre-wrap}
+.result{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;justify-items:center}
+.result img,.result canvas{max-width:100%;max-height:70vh;border-radius:8px;background:#fff;box-shadow:0 10px 30px rgba(0,0,0,.08)}
+.result canvas{image-rendering:pixelated;width:384px}
+.seg{display:inline-flex;border:2px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-height:40px}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+.thumbs{display:flex;gap:8px;overflow-x:auto}
+.thumbs img{width:84px;height:84px;object-fit:cover;border-radius:10px;cursor:pointer;border:2px solid var(--line)}
+.err{background:#ffe5e0;color:var(--bad);border-radius:12px;padding:10px}
+pre{font:12px/1.4 ui-monospace,Menlo,monospace;background:var(--bg);border-radius:12px;padding:10px;max-height:220px;overflow:auto;white-space:pre-wrap;margin:0}
+.spin{width:44px;height:44px;border:5px solid var(--line);border-top-color:var(--acc);border-radius:50%;animation:rot 1s linear infinite}
+@keyframes rot{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<header>
+  <h1>KI-Labor <span class="mute">Bilder aus Worten · nur Test, kein Druck</span></h1>
+  <span><span class="dot" id="dot"></span> <span id="stTxt" class="mute">nicht geprüft</span></span>
+</header>
+<main>
+
+<section>
+  <h2>1 · Verbindung zum Worker</h2>
+  <p class="mute">Adresse und App-Token aus der Einrichtung (ANLEITUNG.md). Beides bleibt nur in diesem Browser gespeichert.</p>
+  <label>Worker-Adresse <input type="url" id="url" placeholder="https://druckfrisch-ki.deinname.workers.dev"></label>
+  <label>App-Token <input type="password" id="token" placeholder="das gewählte Passwort"></label>
+  <div class="row"><button id="bHealth">Verbindung testen</button></div>
+</section>
+
+<section>
+  <h2>2 · Was soll aufs Bild?</h2>
+  <div class="prompt-row">
+    <textarea id="prompt" placeholder="z. B. Eine Katze mit Krone, die auf einem Einhorn reitet"></textarea>
+    <button class="mic" id="mic" type="button"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span id="micTxt">Sprechen</span></button>
+  </div>
+  <p class="mute" id="micHint">Mikrofon: Chrome erkennt die Sprache über Google-Server. Alternative ohne Knopf: Mikrofon auf der Tablet-Tastatur.</p>
+  <div class="row">
+    <label><input type="checkbox" id="translate" checked> Auf Englisch übersetzen (Bildmodelle verstehen Englisch besser)</label>
+  </div>
+</section>
+
+<section>
+  <h2>3 · Feste Ergänzungen</h2>
+  <p class="mute">Antippen schaltet an oder aus. Den Text dahinter kannst du ändern, alles wird gespeichert.</p>
+  <div class="chips" id="chips"></div>
+  <label style="display:grid;gap:6px">Eigene Ergänzung <input type="text" id="extra" placeholder="z. B. with a big smile"></label>
+  <p class="mute">So geht der Prompt an den Worker (dein Text wird dort ggf. übersetzt):</p>
+  <div class="final" id="final"></div>
+</section>
+
+<section>
+  <h2>4 · Bild erzeugen</h2>
+  <div class="row">
+    <label>Modell <select id="model" style="width:auto">
+      <option value="flux-1-schnell">FLUX.1 schnell (Standard)</option>
+      <option value="lucid-origin">Leonardo Lucid Origin (Test)</option>
+      <option value="phoenix-1.0">Leonardo Phoenix (Test)</option>
+    </select></label>
+    <label>Schritte <input type="number" id="steps" min="1" max="8" value="4" style="width:80px"></label>
+  </div>
+  <div class="row">
+    <button class="pri" id="bGen">Bild zaubern</button>
+    <button id="bAgain" disabled>Nochmal anders</button>
+  </div>
+  <div class="err" id="err" hidden></div>
+  <div class="result" id="result">
+    <p class="mute">Noch kein Bild.</p>
+  </div>
+  <div class="row" id="viewRow" hidden>
+    <span class="mute">Ansicht:</span>
+    <div class="seg" id="viewSeg"><button data-view="orig" aria-pressed="true">Original</button><button data-view="hd">Wie gedruckt: Schön</button><button data-view="fast">Wie gedruckt: Schnell</button></div>
+  </div>
+  <p class="mute" id="info"></p>
+  <div class="thumbs" id="thumbs"></div>
+</section>
+
+<section>
+  <div class="row"><h2 style="flex:1">Log</h2><button id="bCopy">Kopieren</button></div>
+  <pre id="log"></pre>
+</section>
+</main>
+
+<script src="../render.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const log = m => { const l = $('log'); l.textContent += new Date().toLocaleTimeString() + '  ' + m + '\n'; l.scrollTop = l.scrollHeight; };
+
+/* ---------- Vorgaben (Ergänzungen) ---------- */
+const PRESETS = [
+  { id: 'kind', name: 'Kindgerecht', on: true, text: 'child-friendly, cute, wholesome, no violence, nothing scary' },
+  { id: 'familie', name: 'Familienfreundlich', on: false, text: 'family-friendly, safe for all ages' },
+  { id: 'thermo', name: 'Thermodruck', on: true, text: 'black and white, bold clean outlines, high contrast, pure white background, no gray shading, simple shapes' },
+  { id: 'ausmal', name: 'Ausmalbild', on: false, text: 'coloring book page, thick black outlines, no fill, no shading' },
+  { id: 'comic', name: 'Comic', on: false, text: 'cartoon comic style' },
+  { id: 'strich', name: 'Strichmännchen', on: false, text: 'simple stick figure doodle, hand drawn with a black marker' },
+  { id: 'sticker', name: 'Sticker', on: false, text: 'single cute object, die-cut sticker, thick outline, centered, plain background' },
+  { id: 'kinder', name: 'Kinderzeichnung', on: false, text: 'crayon drawing like a child made it' },
+  { id: 'pixel', name: 'Pixel-Art', on: false, text: 'pixel art, 8-bit, black and white' },
+];
+let st = { url: '', token: '', translate: true, extra: '', model: 'flux-1-schnell', steps: 4, presets: {} };
+try { st = { ...st, ...JSON.parse(localStorage.getItem('df_ki') || '{}') }; } catch {}
+const save = () => { try { localStorage.setItem('df_ki', JSON.stringify(st)); } catch {} };
+const preset = p => ({ on: p.on, text: p.text, ...(st.presets[p.id] || {}) });
+
+function buildChips() {
+  const box = $('chips'); box.innerHTML = '';
+  for (const p of PRESETS) {
+    const v = preset(p), d = document.createElement('div'); d.className = 'chip' + (v.on ? ' on' : '');
+    d.innerHTML = `<label><input type="checkbox" ${v.on ? 'checked' : ''}> ${p.name}</label><input type="text">`;
+    const cb = d.querySelector('input[type=checkbox]'), tx = d.querySelector('input[type=text]'); tx.value = v.text;
+    cb.addEventListener('change', () => { st.presets[p.id] = { ...preset(p), on: cb.checked }; d.classList.toggle('on', cb.checked); save(); showFinal(); });
+    tx.addEventListener('input', () => { st.presets[p.id] = { ...preset(p), text: tx.value }; save(); showFinal(); });
+    box.append(d);
+  }
+}
+const suffix = () => [...PRESETS.filter(p => preset(p).on).map(p => preset(p).text), st.extra].map(s => (s || '').trim()).filter(Boolean).join(', ');
+function showFinal() { $('final').textContent = `[${$('prompt').value.trim() || '…dein Text…'}${st.translate ? ' → Englisch' : ''}], ${suffix()}`; }
+
+$('url').value = st.url; $('token').value = st.token; $('translate').checked = st.translate; $('extra').value = st.extra;
+$('model').value = st.model; $('steps').value = st.steps;
+$('url').addEventListener('change', e => { st.url = e.target.value.trim().replace(/\/+$/, ''); save(); });
+$('token').addEventListener('change', e => { st.token = e.target.value; save(); });
+$('translate').addEventListener('change', e => { st.translate = e.target.checked; save(); showFinal(); });
+$('extra').addEventListener('input', e => { st.extra = e.target.value; save(); showFinal(); });
+$('model').addEventListener('change', e => { st.model = e.target.value; save(); });
+$('steps').addEventListener('change', e => { st.steps = Math.max(1, Math.min(8, +e.target.value || 4)); save(); });
+$('prompt').addEventListener('input', showFinal);
+buildChips(); showFinal();
+
+/* ---------- Worker ---------- */
+const ERR = {
+  blocked: w => `Dieses Wort geht leider nicht: „${w}“. Probier etwas anderes!`,
+  daily_limit: () => 'Für heute sind alle Bilder verbraucht. Morgen geht es weiter.',
+  bad_token: () => 'App-Token stimmt nicht (Abschnitt 1).',
+  origin_not_allowed: () => 'Diese Seite ist im Worker nicht erlaubt (ALLOWED_ORIGINS).',
+  no_ai_binding: () => 'Im Worker fehlt das Workers-AI-Binding „AI“.',
+  empty_prompt: () => 'Erst sagen oder schreiben, was aufs Bild soll.',
+};
+async function call(path, body) {
+  if (!st.url) throw new Error('Bitte erst die Worker-Adresse eintragen (Abschnitt 1).');
+  const r = await fetch(st.url + path, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', 'x-app-token': st.token }, body: body ? JSON.stringify(body) : undefined });
+  let j = null; try { j = await r.json(); } catch {}
+  if (!r.ok || !j) { const e = new Error((j && ERR[j.error] ? ERR[j.error](j.word) : (j && (j.message || j.error))) || 'HTTP ' + r.status); e.raw = j; throw e; }
+  return j;
+}
+function status(ok, txt) { $('dot').className = 'dot ' + (ok ? 'on' : 'bad'); $('stTxt').textContent = txt; }
+$('bHealth').addEventListener('click', async () => {
+  try { const j = await call('/health'); status(true, 'verbunden'); log('Worker ok · Modelle: ' + j.models.join(', ') + (j.ai ? '' : ' · ACHTUNG: kein AI-Binding')); }
+  catch (e) { status(false, 'Fehler'); log('Verbindung: ' + e.message + (e.raw ? ' ' + JSON.stringify(e.raw) : '')); }
+});
+
+/* ---------- Bild ---------- */
+let current = null, view = 'orig';
+const history = [];
+function render() {
+  const box = $('result'); box.innerHTML = '';
+  if (!current) { box.innerHTML = '<p class="mute">Noch kein Bild.</p>'; return; }
+  if (view === 'orig') { const im = new Image(); im.src = current.image; box.append(im); return; }
+  // Vorschau „wie gedruckt“ mit der Bildaufbereitung der App (384 Punkte breit)
+  const im = new Image(); im.onload = () => {
+    const ink = Render.compose({ img: im, width: 384, frameId: 'none', caption: '', look: 'foto', bright: 0 });
+    const c = document.createElement('canvas'); Render.toCanvas(Render.forPrint(ink, view === 'hd', 6, 0.6), c); box.innerHTML = ''; box.append(c);
+  }; im.src = current.image;
+}
+$('viewSeg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; view = b.dataset.view;
+  [...$('viewSeg').children].forEach(x => x.setAttribute('aria-pressed', x === b)); render();
+});
+async function generate(seed) {
+  const prompt = $('prompt').value.trim();
+  $('err').hidden = true; $('bGen').disabled = $('bAgain').disabled = true;
+  $('result').innerHTML = '<div class="spin"></div><p class="mute">Das Bild wird gezaubert …</p>';
+  const t0 = performance.now();
+  try {
+    const j = await call('/generate', { prompt, suffix: suffix(), translate: st.translate, model: st.model, steps: st.steps, seed });
+    current = { ...j, input: prompt }; history.unshift(current); if (history.length > 12) history.pop();
+    $('viewRow').hidden = false; render(); thumbs();
+    $('info').textContent = `${j.model} · ${(j.ms / 1000).toFixed(1)} s im Worker, ${((performance.now() - t0) / 1000).toFixed(1)} s gesamt · Seed ${j.seed}${j.today ? ' · heute ' + j.today : ''}`;
+    log(`Bild: ${j.model}, ${j.ms} ms${j.translated ? ' · übersetzt: „' + j.translated + '“' : ''}\n          Prompt: ${j.prompt}`);
+    status(true, 'verbunden');
+  } catch (e) {
+    $('err').textContent = e.message; $('err').hidden = false;
+    $('result').innerHTML = current ? '' : '<p class="mute">Noch kein Bild.</p>'; if (current) render();
+    log('Fehler: ' + e.message + (e.raw ? ' ' + JSON.stringify(e.raw) : ''));
+  } finally { $('bGen').disabled = false; $('bAgain').disabled = !current; }
+}
+function thumbs() {
+  const box = $('thumbs'); box.innerHTML = '';
+  history.forEach(h => { const im = new Image(); im.src = h.image; im.title = h.input; im.addEventListener('click', () => { current = h; render(); }); box.append(im); });
+}
+$('bGen').addEventListener('click', () => generate());
+$('bAgain').addEventListener('click', () => { if (current) { $('prompt').value = current.input; showFinal(); } generate(); });
+
+/* ---------- Spracheingabe ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null;
+if (!SR) { $('mic').disabled = true; $('micHint').textContent = 'Dieser Browser kann keine Spracherkennung. Nimm das Mikrofon der Tastatur.'; }
+$('mic').addEventListener('click', () => {
+  if (rec) { rec.stop(); return; }
+  rec = new SR(); rec.lang = 'de-DE'; rec.interimResults = true; rec.continuous = false;
+  const before = $('prompt').value.trim();
+  rec.onresult = e => { let t = ''; for (const r of e.results) t += r[0].transcript; $('prompt').value = (before ? before + ' ' : '') + t; showFinal(); };
+  rec.onerror = e => log('Sprache: ' + e.error + (e.error === 'not-allowed' ? ' (Mikrofon nicht erlaubt)' : ''));
+  rec.onend = () => { rec = null; $('mic').classList.remove('live'); $('micTxt').textContent = 'Sprechen'; };
+  rec.start(); $('mic').classList.add('live'); $('micTxt').textContent = 'Ich höre …';
+});
+$('bCopy').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('log').textContent); log('Log kopiert'); } catch { log('Kopieren nicht möglich'); } });
+}
+</script>
+</body>
+</html>
