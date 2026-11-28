@@ -214,7 +214,7 @@ async function generate(seed) {
     const j = await call('/generate', { prompt, suffix: suffix(), translate: st.translate, model: st.model, steps: st.steps, seed });
     current = { ...j, input: prompt }; history.unshift(current); if (history.length > 12) history.pop();
     $('viewRow').hidden = false; render(); thumbs();
-    $('info').textContent = `${j.model} · ${(j.ms / 1000).toFixed(1)} s im Worker, ${((performance.now() - t0) / 1000).toFixed(1)} s gesamt · Seed ${j.seed}${j.today ? ' · heute ' + j.today : ''}`;
+    $('info').textContent = `${j.model} · ${(j.ms / 1000).toFixed(1)} s im Worker, ${((performance.now() - t0) / 1000).toFixed(1)} s gesamt${j.today ? ' · heute ' + j.today : ''}${j.dropped && j.dropped.length ? ' · vom Modell ignoriert: ' + j.dropped.join(', ') : ''}`;
     log(`Bild: ${j.model}, ${j.ms} ms${j.translated ? ' · übersetzt: „' + j.translated + '“' : ''}\n          Prompt: ${j.prompt}`);
     status(true, 'verbunden');
   } catch (e) {

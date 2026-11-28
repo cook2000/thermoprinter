@@ -27,6 +27,8 @@ Unter **Einstellungen** → **Variablen und Geheimnisse** (Variables and Secrets
 
 Danach den Worker einmal neu **bereitstellen**, falls Cloudflare das nicht automatisch macht.
 
+> **Häufigster Fehler:** In `ALLOWED_ORIGINS` gehört **nur** `https://DEINNAME.github.io`, **ohne Repo-Namen** dahinter. Richtig: `https://deinname.github.io`. Falsch: `https://deinname.github.io/druckfrisch`. Die Herkunft einer Seite besteht nur aus Schema und Host, der Pfad gehört nicht dazu. Bei einem falschen Eintrag zeigt die Testseite nur „Failed to fetch“.
+
 **Optional – Tageslimit:** Unter **Speicher & Datenbanken** → **KV** einen Namespace anlegen (z. B. `druckfrisch-limits`). Im Worker unter Bindungen eine **KV-Bindung** mit dem Namen **`LIMITS`** hinzufügen und eine Variable **`DAILY_LIMIT`** (z. B. `20`) setzen. Ohne diese beiden Einträge gibt es kein Limit.
 
 ## 4. Testen
@@ -44,7 +46,7 @@ Danach den Worker einmal neu **bereitstellen**, falls Cloudflare das nicht autom
 | App-Token stimmt nicht | Token in der Seite ≠ `APP_TOKEN` im Worker | in beiden gleich eintragen |
 | Diese Seite ist im Worker nicht erlaubt | Adresse fehlt in `ALLOWED_ORIGINS` | genaue Adresse (Schema + Host) ergänzen |
 | Im Worker fehlt das Workers-AI-Binding | Schritt 2 fehlt oder falscher Name | Bindung mit Namen `AI` anlegen |
-| Failed to fetch | Worker-Adresse falsch oder Worker nicht bereitgestellt | Adresse prüfen, im Browser `…/health` öffnen |
+| Failed to fetch | meist `ALLOWED_ORIGINS` falsch (z. B. mit Repo-Namen), sonst Worker-Adresse falsch oder nicht bereitgestellt | `ALLOWED_ORIGINS` ohne Pfad eintragen; `…/health` in der Adresszeile öffnen: `origin_not_allowed` = Worker läuft, „Hello World!“ = alter Code |
 | Für heute sind alle Bilder verbraucht | eigenes Tageslimit oder Gratis-Kontingent erreicht | morgen wieder |
 
 ## Was der Worker prüft

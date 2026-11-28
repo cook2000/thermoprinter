@@ -102,7 +102,8 @@ export default {
     const prompt = String(body.prompt || '').trim().slice(0, 400);
     const suffix = String(body.suffix || '').trim().slice(0, 600);
     if (!prompt) return json({ error: 'empty_prompt' }, 400, cors.headers);
-    const hitWord = blockedWord(prompt + ' ' + suffix);
+    // Geprüft wird nur, was das Kind sagt/schreibt – die festen Ergänzungen enthalten bewusst Wörter wie „nothing scary“
+    const hitWord = blockedWord(prompt);
     if (hitWord) return json({ error: 'blocked', word: hitWord }, 400, cors.headers);
 
     const lim = await checkLimit(env);
@@ -120,13 +121,22 @@ export default {
 
       const modelKey = MODELS[body.model] ? body.model : DEFAULT_MODEL;
       const full = [translated || prompt, suffix].filter(Boolean).join(', ');
-      const seed = Number.isInteger(body.seed) ? body.seed : Math.floor(Math.random() * 2147483647);
-      const input = { prompt: full, seed };
+      // Kein seed: FLUX.1 schnell lehnt ihn ab (Fehler 5006), jedes Bild ist ohnehin zufällig anders.
+      const input = { prompt: full };
       if (modelKey === 'flux-1-schnell') input.steps = Math.max(1, Math.min(8, parseInt(body.steps, 10) || 4));
       else { input.width = 768; input.height = 1024; }
-      const out = await env.AI.run(MODELS[modelKey], input);
+      // Lehnt ein Modell eine Einstellung ab („Additional … properties '/x'“), ohne sie nochmal versuchen
+      let out, dropped = [];
+      for (let tries = 0; ; tries++) {
+        try { out = await env.AI.run(MODELS[modelKey], input); break; }
+        catch (e) {
+          const m = String((e && e.message) || e).match(/properties '\/(\w+)'/);
+          if (!m || !(m[1] in input) || m[1] === 'prompt' || tries >= 3) throw e;
+          delete input[m[1]]; dropped.push(m[1]);
+        }
+      }
       const image = await toDataUrl(out);
-      return json({ image, prompt: full, translated, model: modelKey, seed, ms: Date.now() - t0, today: lim.n || null }, 200, cors.headers);
+      return json({ image, prompt: full, translated, model: modelKey, ms: Date.now() - t0, dropped, today: lim.n || null }, 200, cors.headers);
     } catch (e) {
       return json({ error: 'ai_failed', message: String((e && e.message) || e).slice(0, 300) }, 502, cors.headers);
     }
