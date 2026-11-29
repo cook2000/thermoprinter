@@ -42,6 +42,10 @@
       <span class="aa">Aa</span>
       <span><b>Text</b><small>mit witzigen Schriften</small></span>
     </button>
+    <button class="tile lila" id="t-magic" type="button" hidden>
+      <svg width="80" height="80" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 40L30 18"/><path d="M27 15l6 6"/><path d="M36 6v6M33 9h6M40 20v4M38 22h4M20 6v4M18 8h4"/></svg>
+      <span><b>Zaubern</b><small>Bild aus Worten</small></span>
+    </button>
   </div>
   <section class="recent">
     <div class="row-head"><h2>Meine Drucke</h2><button class="link" id="to-history" type="button">Alle ansehen</button></div>
@@ -181,6 +185,24 @@
   </div>
 </section>
 
+<!-- ========== Zaubern (KI-Bilder) ========== -->
+<section class="screen" id="s-magic" hidden>
+  <header class="bar"><button class="back" data-back type="button"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Zurück</button><span class="grow"></span><span class="magic-left" id="magic-left"></span></header>
+  <h1 class="title">Was soll ich zaubern?</h1>
+  <div class="talk-wrap">
+    <button class="talk" id="talk" type="button"><svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span id="talk-txt">Gedrückt halten und sprechen</span></button>
+  </div>
+  <label class="field">… oder hier schreiben<input id="magic-in" maxlength="200" placeholder="z. B. Ein Nilpferd, das über ein Gartentor springt" autocomplete="off" enterkeyhint="go"></label>
+  <button class="btn pink huge" id="magic-go" type="button"><svg width="36" height="36" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" aria-hidden="true"><path d="M8 40L30 18M27 15l6 6M36 6v6M33 9h6M40 20v4M38 22h4"/></svg><span>Zaubern</span></button>
+  <p class="magic-msg" id="magic-msg" hidden></p>
+  <div class="magic-wait" id="magic-wait" hidden><div class="spin"></div><p>Ich zaubere …</p></div>
+  <div class="magic-result" id="magic-result" hidden>
+    <div class="paper"><canvas id="magic-canvas"></canvas></div>
+    <p class="said" id="magic-said"></p>
+    <div class="row2"><button class="btn line-btn" id="magic-again" type="button">Nochmal anders</button><button class="btn blue" id="magic-take" type="button">Das nehme ich</button></div>
+  </div>
+</section>
+
 <!-- ========== Meine Drucke ========== -->
 <section class="screen" id="s-history" hidden>
   <header class="bar"><button class="back" data-back type="button"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Zurück</button></header>
@@ -211,6 +233,19 @@
     <p class="note">Der Testdruck kommt einmal pro Modus. Gut ist die Hitze, wenn die Graustufen-Leiste gleichmäßig von hell nach dunkel verläuft. <b>Schnell:</b> Laufen die dunklen Felder zu einer schwarzen Fläche zusammen, Hitze verringern. <b>Schön:</b> Sind viele helle Felder weiß und ist Schwarz eher braun, Hitze erhöhen. Bewährt beim MXW01: Schnell 70, Schön 100.</p>
     <div class="line"><span class="grow">Sticker-Größen in mm<small>an dein Stickerpapier anpassen</small></span>
       <span class="trio"><input type="number" id="p-s1" min="15" max="150" value="30" aria-label="Klein in mm"><input type="number" id="p-s2" min="15" max="150" value="50" aria-label="Mittel in mm"><input type="number" id="p-s3" min="15" max="150" value="80" aria-label="Groß in mm"></span></div>
+  </section>
+
+  <section class="card">
+    <h2>Zauberbilder (KI)</h2>
+    <label class="line toggle"><span class="grow">Zaubern erlauben<small>Kachel „Zaubern“ auf der Startseite</small></span><input type="checkbox" id="k-on"><i></i></label>
+    <label class="line"><span class="grow">Worker-Adresse<small>aus der Cloudflare-Einrichtung (ki/ANLEITUNG.md)</small></span><input type="url" id="k-url" placeholder="https://….workers.dev"></label>
+    <label class="line"><span class="grow">App-Token</span><input type="password" id="k-token" autocomplete="off"></label>
+    <div class="line"><span class="grow">Verbindung<small id="k-status">noch nicht geprüft</small></span><button class="btn line-btn" id="k-test" type="button">Testen</button></div>
+    <label class="line"><span class="grow">Bilder pro Tag<small id="k-today">heute noch keine</small></span><input type="number" id="k-limit" min="1" max="100"></label>
+    <label class="line"><span class="grow">Übersetzung<small>Ausschmücken ergänzt freundliche Details</small></span><select id="k-tr"><option value="vivid">Klug + ausschmücken</option><option value="smart">Klug (genau)</option></select></label>
+    <div class="line col"><span>Feste Ergänzungen</span><div class="k-presets" id="k-presets"></div></div>
+    <label class="line"><span class="grow">Eigene Ergänzung<small>Englisch, wird an jedes Bild angehängt</small></span><input type="text" id="k-extra" placeholder="z. B. with a big smile"></label>
+    <p class="note">Geschützt durch Wortfilter, die Ergänzung „Kindgerecht“ und das Tageslimit. Das fertige Bild prüft kein Anbieter automatisch.</p>
   </section>
 
   <section class="card">

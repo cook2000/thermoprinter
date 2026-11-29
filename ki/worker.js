@@ -89,9 +89,10 @@ const LLMS = ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/meta/llama-3.1-8b
 const EXAMPLES = 'Nilpferd = hippopotamus, Marienkäfer = ladybug, Eichhörnchen = squirrel, Igel = hedgehog, Faultier = sloth, Schildkröte = turtle, Löwenzahn = dandelion, Nashorn = rhinoceros';
 const SYSTEM = {
   smart: `You translate a German child's idea for a picture into English for an image generator. Translate precisely and use the correct English word for every animal, object and person (for example ${EXAMPLES}). Keep the meaning, add nothing, leave nothing out. If the text is already English, return it unchanged. Answer with the English text only: no quotes, no explanations, no notes.`,
-  vivid: `You turn a German child's idea for a picture into a short English image prompt. First translate precisely, using the correct English word for every animal, object and person (for example ${EXAMPLES}). Then make it a vivid but simple illustration description of at most 35 words: the main subject, what it does, a simple setting. Keep the main subject and all details the child named, stay friendly and cheerful. Answer with the prompt only: no quotes, no explanations.`,
+  vivid: `You turn a German child's idea for a picture into a short English image prompt. First translate precisely, using the correct English word for every animal, object and person (for example ${EXAMPLES}). Then write ONE descriptive sentence of 20 to 35 words for an illustration. Always add two or three friendly details the child did not mention: how the main subject looks (size, shape, expression, pose, clothes or patterns), what exactly it does, and a simple background. The picture will be printed in black and white, so NEVER mention any colors yourself (no pink, green, golden, colorful, rainbow …); only keep a color if the child named it. Keep the main subject and every detail the child named. Stay cheerful and child-friendly. Answer with the sentence only: no quotes, no explanations.
+Example: "ein Hund mit Hut" -> "A happy little dog with floppy ears wearing a tall striped top hat, sitting proudly on a meadow with a few daisies around it."`,
 };
-const clean = s => String(s || '').replace(/^\s*(english|translation|prompt)\s*:\s*/i, '').split('\n').map(l => l.trim()).filter(Boolean)[0]?.replace(/^["'„“]+|["'“”]+$/g, '').slice(0, 400) || '';
+const clean = s => String(s || '').replace(/^\s*(english|translation|prompt)\s*:\s*/i, '').split('\n').map(l => l.trim()).filter(Boolean)[0]?.replace(/^["'„“]+|["'“”]+$/g, '').replace(/[.!]+$/, '').slice(0, 400) || '';
 async function translate(env, text, mode) {
   if (mode === 'simple') {
     const r = await env.AI.run('@cf/meta/m2m100-1.2b', { text, source_lang: 'german', target_lang: 'english' });
@@ -101,11 +102,13 @@ async function translate(env, text, mode) {
   let last;
   for (const m of models) {
     try {
-      const r = await env.AI.run(m, { messages: [{ role: 'system', content: SYSTEM[mode] || SYSTEM.smart }, { role: 'user', content: text }], max_tokens: 120, temperature: 0.2 });
+      const r = await env.AI.run(m, { messages: [{ role: 'system', content: SYSTEM[mode] || SYSTEM.smart }, { role: 'user', content: text }], max_tokens: 120, temperature: mode === 'vivid' ? 0.6 : 0.2 });
       const out = clean(typeof r === 'string' ? r : r && (r.response ?? r.result?.response ?? r.choices?.[0]?.message?.content));
       if (out) return { text: out, via: m.split('/').pop() };
     } catch (e) { last = e; }
   }
+  // Notfall: Sprachmodelle nicht erreichbar → einfacher Übersetzer statt Abbruch
+  try { const r = await env.AI.run('@cf/meta/m2m100-1.2b', { text, source_lang: 'german', target_lang: 'english' }); if (r && r.translated_text) return { text: r.translated_text, via: 'm2m100 (Notfall)' }; } catch (e) { last = e; }
   throw last || new Error('Übersetzung leer');
 }
 
@@ -165,7 +168,9 @@ export default {
       if (hitTr) return json({ error: 'blocked', word: hitTr }, 400, cors.headers);
 
       const modelKey = MODELS[body.model] ? body.model : DEFAULT_MODEL;
-      const full = [translated || prompt, suffix].filter(Boolean).join(', ');
+      // Bildmodelle gewichten den Anfang stärker: soll es schwarz-weiß werden, steht das auch ganz vorne
+      const bw = /black and white|line art|coloring book/i.test(suffix);
+      const full = (bw ? 'Black and white illustration: ' : '') + [translated || prompt, suffix].filter(Boolean).join(', ');
       // Kein seed: FLUX.1 schnell lehnt ihn ab (Fehler 5006), jedes Bild ist ohnehin zufällig anders.
       const input = { prompt: full };
       if (modelKey === 'flux-1-schnell') input.steps = Math.max(1, Math.min(8, parseInt(body.steps, 10) || 4));

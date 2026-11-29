@@ -1,5 +1,5 @@
 /* Druckfrisch – App-Logik */
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '1.2.1';
 {
 const $ = id => document.getElementById(id);
 const $$ = s => document.querySelectorAll(s);
@@ -54,7 +54,7 @@ function back() {
 }
 function enter(id) {
   if (id === 's-camera') startCam();
-  if (id === 's-start') renderRecent();
+  if (id === 's-start') { renderRecent(); showMagicTile(); }
   if (id === 's-history') renderHistory();
   if (id === 's-parents') fillParents();
 }
@@ -564,6 +564,7 @@ function fillParents() {
   const sw = $('p-swatches'); sw.innerHTML = '';
   for (const [k, [c]] of Object.entries(ACCENTS)) { const b = document.createElement('button'); b.type = 'button'; b.style.background = c; b.setAttribute('aria-label', ACCENT_NAMES[k]); b.setAttribute('aria-pressed', S.accent === k); b.addEventListener('click', () => { saveS({ accent: k }); applyLook(); fillParents(); }); sw.append(b); }
   $('p-version').textContent = APP_VERSION;
+  fillMagicParents();
   $('p-pin').textContent = S.pin ? 'PIN ändern' : 'PIN festlegen';
   $('p-pin-hint').textContent = 'Zahnrad 2 Sekunden drücken, dann ' + (S.pin ? 'PIN' : 'Rechenaufgabe');
   const tf = Printer.transfer(false), th = Printer.transfer(true);
@@ -615,8 +616,145 @@ $('p-update').addEventListener('click', async () => {
   location.reload();
 });
 
+/* ---------- Zaubern: KI-Bilder über den eigenen Cloudflare-Worker (siehe ki/) ---------- */
+// Feste Ergänzungen wie im KI-Labor; Kindgerecht und Thermodruck sind voreingestellt
+const MAGIC_PRESETS = [
+  { id: 'kind', name: 'Kindgerecht', on: true, text: 'child-friendly, cute, wholesome, no violence, nothing scary' },
+  { id: 'familie', name: 'Familienfreundlich', text: 'family-friendly, safe for all ages' },
+  { id: 'thermo', name: 'Thermodruck', on: true, text: 'black and white, bold clean outlines, high contrast, pure white background, no gray shading, simple shapes' },
+  { id: 'ausmal', name: 'Ausmalbild', text: 'coloring book page, thick black outlines, no fill, no shading' },
+  { id: 'comic', name: 'Comic', text: 'cartoon comic style' },
+  { id: 'strich', name: 'Strichmännchen', text: 'simple stick figure doodle, hand drawn with a black marker' },
+  { id: 'sticker', name: 'Sticker', text: 'single cute object, die-cut sticker, thick outline, centered, plain background' },
+  { id: 'kinder', name: 'Kinderzeichnung', text: 'crayon drawing like a child made it' },
+];
+const today = () => new Date().toLocaleDateString('sv'); // JJJJ-MM-TT, lokale Zeit
+const magicUsed = () => (S.magicCount && S.magicCount.day === today()) ? S.magicCount.n : 0;
+const magicLeft = () => Math.max(0, (S.magicLimit || 10) - magicUsed());
+const magicReady = () => !!(S.magicOn && S.magicUrl);
+const presetOn = p => (S.magicPresets && p.id in S.magicPresets) ? S.magicPresets[p.id] : !!p.on;
+const magicSuffix = () => [...MAGIC_PRESETS.filter(presetOn).map(p => p.text), S.magicExtra || ''].map(x => x.trim()).filter(Boolean).join(', ');
+function showMagicTile() { $('t-magic').hidden = !magicReady(); $('t-magic').closest('.tiles').classList.toggle('four', magicReady()); }
+
+async function magicCall(path, body) {
+  const r = await fetch(S.magicUrl.replace(/\/+$/, '') + path, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', 'x-app-token': S.magicToken || '' }, body: body ? JSON.stringify(body) : undefined });
+  let j = null; try { j = await r.json(); } catch {}
+  if (!r.ok || !j) throw Object.assign(new Error((j && (j.error || j.message)) || 'HTTP ' + r.status), { code: j && j.error, word: j && j.word });
+  return j;
+}
+const MAGIC_MSG = {
+  blocked: w => `Das geht leider nicht${w ? ` („${w}“)` : ''}. Probier etwas anderes!`,
+  daily_limit: () => 'Für heute ist die Zauberkraft aufgebraucht. Morgen geht’s weiter!',
+  empty_prompt: () => 'Sag oder schreib erst, was ich zaubern soll.',
+  offline: () => 'Zum Zaubern braucht das Tablet Internet.',
+  other: () => 'Der Zauberer ist gerade nicht erreichbar. Bitte frag einen Erwachsenen.',
+};
+const magic = { img: null, said: '' };
+function magicMsg(t) { $('magic-msg').textContent = t || ''; $('magic-msg').hidden = !t; }
+function paintMagic() {
+  const left = magicLeft();
+  $('magic-left').textContent = left ? `Heute noch ${left}× zaubern` : 'Für heute aufgebraucht';
+  $('magic-go').disabled = !left;
+  if (!left) magicMsg(MAGIC_MSG.daily_limit());
+}
+function openMagic() {
+  magicMsg(''); paintMagic();
+  show('s-magic');
+}
+$('t-magic').addEventListener('click', openMagic);
+
+async function doMagic() {
+  const said = $('magic-in').value.trim();
+  if (!said) return magicMsg(MAGIC_MSG.empty_prompt());
+  if (!magicLeft()) { paintMagic(); return magicMsg(MAGIC_MSG.daily_limit()); }
+  if (!navigator.onLine) return magicMsg(MAGIC_MSG.offline());
+  magicMsg(''); $('magic-wait').hidden = false; $('magic-result').hidden = true; $('magic-go').disabled = $('talk').disabled = true;
+  $('magic-wait').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  try {
+    const j = await magicCall('/generate', { prompt: said, suffix: magicSuffix(), translate: S.magicTr || 'vivid', model: 'flux-1-schnell', steps: 4 });
+    const im = new Image(); im.src = j.image; await im.decode();
+    magic.img = im; magic.said = said;
+    saveS({ magicCount: { day: today(), n: magicUsed() + 1 }, magicLast: { said, en: j.translated || '', at: Date.now() } });
+    Render.toCanvas(Render.forPrint(Render.compose({ img: im, width: printW(), frameId: 'none', look: 'foto', bright: 0 }), hdOn(), hdFloor(), hdGamma()), $('magic-canvas'));
+    $('magic-said').textContent = `„${said}“`;
+    $('magic-result').hidden = false;
+    requestAnimationFrame(() => $('magic-result').scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  } catch (e) {
+    const key = MAGIC_MSG[e.code] ? e.code : (navigator.onLine ? 'other' : 'offline');
+    magicMsg(MAGIC_MSG[key](e.word));
+  } finally { $('magic-wait').hidden = true; $('talk').disabled = false; paintMagic(); }
+}
+$('magic-go').addEventListener('click', doMagic);
+$('magic-again').addEventListener('click', doMagic);
+$('magic-in').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); doMagic(); } });
+$('magic-take').addEventListener('click', () => { if (magic.img) openEditor(shrink(magic.img, magic.img.naturalWidth, magic.img.naturalHeight)); });
+
+// Sprechen: nur solange der Knopf gedrückt ist (wie ein Walkie-Talkie)
+const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+let talkRec = null, talkT0 = 0, talkBase = '', talkStopping = false;
+function talkStop() {
+  if (!talkRec || talkStopping) return;
+  talkStopping = true;
+  const short = performance.now() - talkT0 < 500;
+  $('talk').classList.remove('live'); $('talk-txt').textContent = 'Gedrückt halten und sprechen';
+  // Chrome liefert die letzten Wörter kurz nach dem Loslassen – deshalb stop() statt abort()
+  if (short) { talkRec.abort(); toast('Gedrückt halten und dabei sprechen.'); } else talkRec.stop();
+}
+const talk = $('talk');
+if (!SpeechRec) { talk.disabled = true; $('talk-txt').textContent = 'Sprechen geht hier nicht – bitte schreiben'; }
+talk.addEventListener('contextmenu', e => e.preventDefault());
+talk.addEventListener('pointerdown', e => {
+  if (!SpeechRec || talkRec) return;
+  e.preventDefault();
+  talkRec = new SpeechRec(); talkRec.lang = 'de-DE'; talkRec.interimResults = true; talkRec.continuous = true;
+  talkBase = ''; talkT0 = performance.now(); talkStopping = false;
+  talkRec.onresult = ev => { let t = ''; for (const r of ev.results) t += r[0].transcript; $('magic-in').value = (talkBase + t).trim(); };
+  talkRec.onerror = ev => { if (ev.error === 'not-allowed') magicMsg('Das Mikrofon ist nicht erlaubt. Bitte einen Erwachsenen fragen.'); };
+  talkRec.onend = () => { talkRec = null; talk.classList.remove('live'); $('talk-txt').textContent = 'Gedrückt halten und sprechen'; };
+  try { talkRec.start(); } catch { talkRec = null; return; }
+  magicMsg(''); talk.classList.add('live'); $('talk-txt').textContent = 'Ich höre zu …';
+});
+['pointerup', 'pointercancel'].forEach(ev => talk.addEventListener(ev, talkStop));
+// Finger vom Knopf gerutscht → Aufnahme beenden
+talk.addEventListener('pointermove', e => {
+  if (!talkRec) return;
+  const r = talk.getBoundingClientRect();
+  if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) talkStop();
+});
+
+/* ---------- Eltern: Zauberbilder ---------- */
+function fillMagicParents() {
+  $('k-on').checked = !!S.magicOn; $('k-url').value = S.magicUrl || ''; $('k-token').value = S.magicToken || '';
+  $('k-limit').value = S.magicLimit || 10; $('k-tr').value = S.magicTr || 'vivid'; $('k-extra').value = S.magicExtra || '';
+  const used = magicUsed(), last = S.magicLast;
+  $('k-today').textContent = (used ? `heute ${used} gezaubert` : 'heute noch keine') + (last ? ` · zuletzt: „${last.said}“${last.en ? ' → ' + last.en : ''}` : '');
+  const box = $('k-presets'); box.innerHTML = '';
+  for (const p of MAGIC_PRESETS) {
+    const l = document.createElement('label'); l.title = p.text;
+    const c = document.createElement('input'); c.type = 'checkbox'; c.checked = presetOn(p);
+    c.addEventListener('change', () => saveS({ magicPresets: { ...(S.magicPresets || {}), [p.id]: c.checked } }));
+    l.append(c, p.name); box.append(l);
+  }
+}
+$('k-on').addEventListener('change', e => { saveS({ magicOn: e.target.checked }); showMagicTile(); });
+$('k-url').addEventListener('change', e => { saveS({ magicUrl: e.target.value.trim().replace(/\/+$/, '') }); showMagicTile(); });
+$('k-token').addEventListener('change', e => saveS({ magicToken: e.target.value }));
+$('k-limit').addEventListener('change', e => saveS({ magicLimit: Math.max(1, Math.min(100, Math.round(+e.target.value) || 10)) }));
+$('k-tr').addEventListener('change', e => saveS({ magicTr: e.target.value }));
+$('k-extra').addEventListener('change', e => saveS({ magicExtra: e.target.value }));
+$('k-test').addEventListener('click', async () => {
+  if (!S.magicUrl) return toast('Erst die Worker-Adresse eintragen.');
+  $('k-status').textContent = 'prüfe …';
+  try { const j = await magicCall('/health'); $('k-status').textContent = j.ai ? 'verbunden ✓' : 'Worker erreichbar, aber ohne KI-Bindung „AI“'; }
+  catch (e) {
+    $('k-status').textContent = e.code === 'bad_token' ? 'App-Token stimmt nicht' : e.code === 'origin_not_allowed' ? 'Diese Seite fehlt in ALLOWED_ORIGINS'
+      : 'nicht erreichbar (Adresse oder ALLOWED_ORIGINS prüfen – ohne Repo-Namen)';
+  }
+});
+
 /* ---------- Start ---------- */
 applyLook();
+showMagicTile();
 buildFrames();
 buildStickers();
 buildText();
