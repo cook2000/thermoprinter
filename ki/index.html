@@ -114,6 +114,7 @@ pre{font:12px/1.4 ui-monospace,Menlo,monospace;background:var(--bg);border-radiu
   </div>
   <div class="row" id="viewRow" hidden>
     <span class="mute">Ansicht:</span>
+    <label>Linien <select id="lines" style="width:auto"><option value="0">normal</option><option value="1" selected>dicker</option><option value="2">sehr dick</option></select></label>
     <div class="seg" id="viewSeg"><button data-view="orig" aria-pressed="true">Original</button><button data-view="hd">Wie gedruckt: Schön</button><button data-view="fast">Wie gedruckt: Schnell</button></div>
   </div>
   <p id="understood" style="font-size:19px;font-weight:600;text-align:center" hidden></p>
@@ -137,7 +138,7 @@ const log = m => { const l = $('log'); l.textContent += new Date().toLocaleTimeS
 const PRESETS = [
   { id: 'kind', name: 'Kindgerecht', on: true, text: 'child-friendly, cute, wholesome, no violence, nothing scary' },
   { id: 'familie', name: 'Familienfreundlich', on: false, text: 'family-friendly, safe for all ages' },
-  { id: 'thermo', name: 'Thermodruck', on: true, text: 'black and white, bold clean outlines, high contrast, pure white background, no gray shading, simple shapes' },
+  { id: 'thermo', name: 'Thermodruck', on: true, text: 'black and white, very thick bold black outlines like a thick marker, few details, simple shapes, high contrast, pure white background, no gray shading' },
   { id: 'ausmal', name: 'Ausmalbild', on: false, text: 'coloring book page, thick black outlines, no fill, no shading' },
   { id: 'comic', name: 'Comic', on: false, text: 'cartoon comic style' },
   { id: 'strich', name: 'Strichmännchen', on: false, text: 'simple stick figure doodle, hand drawn with a black marker' },
@@ -201,7 +202,7 @@ buildChips(); showFinal();
 
 /* ---------- Worker ---------- */
 const ERR = {
-  blocked: w => `Dieses Wort geht leider nicht: „${w}“. Probier etwas anderes!`,
+  blocked: w => w ? `Dieses Wort geht leider nicht: „${w}“. Probier etwas anderes!` : 'Das geht leider nicht (KI-Sicherheitsprüfung). Probier etwas anderes!',
   daily_limit: () => 'Für heute sind alle Bilder verbraucht. Morgen geht es weiter.',
   bad_token: () => 'App-Token stimmt nicht (Abschnitt 1).',
   origin_not_allowed: () => 'Diese Seite ist im Worker nicht erlaubt (ALLOWED_ORIGINS).',
@@ -230,10 +231,11 @@ function render() {
   if (view === 'orig') { const im = new Image(); im.src = current.image; box.append(im); return; }
   // Vorschau „wie gedruckt“ mit der Bildaufbereitung der App (384 Punkte breit)
   const im = new Image(); im.onload = () => {
-    const ink = Render.compose({ img: im, width: 384, frameId: 'none', caption: '', look: 'foto', bright: 0 });
+    const ink = Render.compose({ img: Render.thicken(im, +$('lines').value, 384), width: 384, frameId: 'none', caption: '', look: 'foto', bright: 0 });
     const c = document.createElement('canvas'); Render.toCanvas(Render.forPrint(ink, view === 'hd', 6, 0.6), c); box.innerHTML = ''; box.append(c);
   }; im.src = current.image;
 }
+$('lines').addEventListener('change', () => render());
 $('viewSeg').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; view = b.dataset.view;
   [...$('viewSeg').children].forEach(x => x.setAttribute('aria-pressed', x === b)); render();

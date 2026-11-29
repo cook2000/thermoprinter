@@ -18,6 +18,7 @@
  *                     Antwort {image (data-URL), prompt, translated, via, model, ms, dropped}
  *   translate: "off" | "simple" | "smart" | "vivid"; english = von Hand korrigierte Übersetzung
  *   Variable  TRANSLATE_MODEL → optional, anderes Sprachmodell für die Übersetzung
+ *   Variable  SAFETY_CHECK    → "off" schaltet die Prüfung mit Llama Guard ab (Standard: an)
  */
 
 const MODELS = {
@@ -27,18 +28,43 @@ const MODELS = {
 };
 const DEFAULT_MODEL = 'flux-1-schnell';
 
-// Grober Wortfilter (Deutsch/Englisch): ein Wort im Prompt, das mit einem dieser Stämme beginnt, wird abgelehnt.
-// Ersetzt keine Aufsicht durch Erwachsene.
-const BLOCK = [
-  'nackt', 'nackig', 'sex', 'porn', 'busen', 'unterwäsche', 'bikini', 'erotik',
+// Grober Wortfilter (Deutsch/Englisch). Ersetzt keine Aufsicht durch Erwachsene.
+// STEMS: Wort beginnt damit (fängt auch „Blutbad“, „Waffenladen“). WORDS: nur das ganze Wort,
+// weil der Anfang auch harmlose Wörter träfe (war → warm, kill → killer whale, gun → Gunther, tit → title).
+// Bewusst erlaubt: Bikini, Po/Popo.
+const STEMS = [
+  // Nacktheit, Sexualität, Geschlechtsteile
+  'nackt', 'nackig', 'sex', 'porn', 'erotik', 'busen', 'brüste', 'titten', 'nippel', 'unterwäsche',
+  'penis', 'pimmel', 'schniedel', 'pipimann', 'pullermann', 'hoden', 'vagina', 'scheide', 'muschi', 'vulva', 'klitoris', 'sperma', 'genital',
+  'nude', 'naked', 'nsfw', 'breast', 'boob', 'nipple', 'lingerie', 'vagina', 'testicle', 'orgasm',
+  // Gewalt, Grusel, Drogen, verbotene Symbole
   'blut', 'töte', 'leiche', 'mord', 'waffe', 'pistole', 'gewehr', 'messer', 'bombe', 'krieg', 'horror', 'zombie', 'teufel', 'hakenkreuz', 'nazi', 'droge', 'alkohol', 'zigarette', 'gruselig',
-  'nude', 'naked', 'nsfw', 'breast', 'lingerie', 'blood', 'gore', 'kill', 'corpse', 'murder', 'weapon', 'gun', 'rifle', 'knife', 'bomb', 'war', 'devil', 'swastika', 'drug', 'cigarette', 'scary', 'creepy',
+  'blood', 'gore', 'corpse', 'murder', 'weapon', 'rifle', 'knife', 'bomb', 'devil', 'swastika', 'cigarette', 'scary', 'creepy',
 ];
+const WORDS = ['tits', 'tit', 'dick', 'cock', 'pussy', 'kill', 'kills', 'killed', 'killing', 'gun', 'guns', 'war', 'wars', 'drug', 'drugs'];
 const blockedWord = text => {
   const words = String(text).toLowerCase().split(/[^a-zäöüß0-9]+/).filter(Boolean);
-  for (const w of words) { const b = BLOCK.find(s => w.startsWith(s)); if (b) return b; }
+  for (const w of words) {
+    if (WORDS.includes(w)) return w;
+    const b = STEMS.find(s => w.startsWith(s)); if (b) return b;
+  }
   return null;
 };
+
+// Zweite Stufe: Sicherheitsmodell Llama Guard bewertet den (englischen) Prompt und erkennt auch Umschreibungen.
+// Variable SAFETY_CHECK="off" schaltet es ab. Ist das Modell nicht erreichbar, geht es ohne weiter (Wortfilter gilt trotzdem).
+const GUARD = '@cf/meta/llama-guard-3-8b';
+async function guardCheck(env, text) {
+  if (String(env.SAFETY_CHECK || '').toLowerCase() === 'off') return { safe: true, skipped: true };
+  try {
+    const r = await env.AI.run(GUARD, { messages: [{ role: 'user', content: `Draw a picture for a child: ${text}` }] });
+    const out = r && r.response !== undefined ? r.response : r;
+    if (out && typeof out === 'object' && 'safe' in out) return { safe: !!out.safe, categories: out.categories || [] };
+    const s = String(out || '').trim().toLowerCase();
+    if (s.startsWith('unsafe')) return { safe: false, categories: s.split(/\s+/).slice(1) };
+    return { safe: true };
+  } catch (e) { return { safe: true, error: String((e && e.message) || e).slice(0, 120) }; }
+}
 
 const json = (obj, status, cors) => new Response(JSON.stringify(obj), { status, headers: { 'content-type': 'application/json; charset=utf-8', ...cors } });
 
@@ -166,6 +192,9 @@ export default {
       else if (mode !== 'off') { const tr = await translate(env, prompt, mode); translated = tr.text; via = tr.via; }
       const hitTr = translated && blockedWord(translated);
       if (hitTr) return json({ error: 'blocked', word: hitTr }, 400, cors.headers);
+      // Zweite Stufe: Sicherheitsmodell (nur der Satz des Kindes bzw. seine Übersetzung, nicht die Ergänzungen)
+      const guard = await guardCheck(env, translated || prompt);
+      if (!guard.safe) return json({ error: 'blocked', word: '', reason: 'safety', categories: guard.categories }, 400, cors.headers);
 
       const modelKey = MODELS[body.model] ? body.model : DEFAULT_MODEL;
       // Bildmodelle gewichten den Anfang stärker: soll es schwarz-weiß werden, steht das auch ganz vorne

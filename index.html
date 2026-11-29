@@ -23,6 +23,7 @@
       <span class="app-name">Druckfrisch</span>
     </div>
     <button class="pill status" data-status type="button"><span class="dot"></span><span class="txt">…</span></button>
+    <button class="gear close" id="close-app" type="button" aria-label="App schließen"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     <button class="gear" id="gear" type="button" aria-label="Eltern-Bereich (2 Sekunden drücken)">
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
       <svg class="ring" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="23"/></svg>
@@ -243,8 +244,11 @@
     <div class="line"><span class="grow">Verbindung<small id="k-status">noch nicht geprüft</small></span><button class="btn line-btn" id="k-test" type="button">Testen</button></div>
     <label class="line"><span class="grow">Bilder pro Tag<small id="k-today">heute noch keine</small></span><input type="number" id="k-limit" min="1" max="100"></label>
     <label class="line"><span class="grow">Übersetzung<small>Ausschmücken ergänzt freundliche Details</small></span><select id="k-tr"><option value="vivid">Klug + ausschmücken</option><option value="smart">Klug (genau)</option></select></label>
+    <label class="line"><span class="grow">Linien<small>werden für den Thermodruck verstärkt</small></span><select id="k-lines"><option value="0">normal</option><option value="1">dicker</option><option value="2">sehr dick</option></select></label>
+    <label class="line"><span class="grow">Qualität (Schritte)<small>1–8 · mehr = sauberere Linien, etwa 1 s länger, mehr Cloudflare-Kontingent</small></span><input type="number" id="k-steps" min="1" max="8"></label>
     <div class="line col"><span>Feste Ergänzungen</span><div class="k-presets" id="k-presets"></div></div>
     <label class="line"><span class="grow">Eigene Ergänzung<small>Englisch, wird an jedes Bild angehängt</small></span><input type="text" id="k-extra" placeholder="z. B. with a big smile"></label>
+    <div class="line col"><span class="row-head"><span>Letzte 10 Zauber-Anfragen</span><button class="link" id="k-log-clear" type="button">Liste leeren</button></span><div class="k-log" id="k-log"></div></div>
     <div class="line col"><span>Spracheingabe – letzte Ereignisse<small> (zur Fehlersuche)</small></span><pre class="log" id="k-speech"></pre></div>
     <p class="note">Geschützt durch Wortfilter, die Ergänzung „Kindgerecht“ und das Tageslimit. Das fertige Bild prüft kein Anbieter automatisch.</p>
   </section>
@@ -254,6 +258,7 @@
     <label class="line"><span class="grow">Name der App</span><input id="p-appname" maxlength="20" value="Druckfrisch"></label>
     <div class="line"><span class="grow">Akzentfarbe</span><span class="swatches" id="p-swatches"></span></div>
     <div class="line"><span class="grow">Version <b id="p-version"></b><small>aktualisiert sich beim Start selbst</small></span><button class="btn line-btn" id="p-update" type="button">Jetzt aktualisieren</button></div>
+    <div class="line"><span class="grow">Meine Drucke<small id="p-prints">…</small></span><button class="btn line-btn" id="p-clear" type="button">Alle löschen</button></div>
     <div class="line"><span class="grow">Zugang<small id="p-pin-hint">Zahnrad 2 Sekunden drücken, dann Rechenaufgabe</small></span><button class="btn line-btn" id="p-pin" type="button">PIN festlegen</button></div>
   </section>
 

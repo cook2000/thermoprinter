@@ -392,6 +392,32 @@ function frameThumb(F, size = 120) {
   return c;
 }
 
+// Linien verstärken (für KI-Bilder): dunkle Bereiche um `level` Druckpunkte verbreitern.
+// level 0 = unverändert, 1 = dicker, 2 = sehr dick; printW = Druckbreite, auf die sich die Stärke bezieht.
+// Technisch: Minimum-Filter (dunkelster Nachbar) als Quadrat, getrennt waagerecht und senkrecht.
+function thicken(src, level, printW = BASE) {
+  const w = src.naturalWidth || src.width, h = src.naturalHeight || src.height;
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.drawImage(src, 0, 0, w, h);
+  const r = Math.round(level * w / printW * 0.9);
+  if (r < 1) return c;
+  const im = x.getImageData(0, 0, w, h), d = im.data, g = new Uint8Array(w * h), t = new Uint8Array(w * h);
+  for (let i = 0; i < g.length; i++) g[i] = (d[i * 4] * 77 + d[i * 4 + 1] * 150 + d[i * 4 + 2] * 29) >> 8;
+  for (let y = 0; y < h; y++) for (let xx = 0; xx < w; xx++) {
+    let m = 255; const o = y * w;
+    for (let k = Math.max(0, xx - r), e = Math.min(w - 1, xx + r); k <= e; k++) if (g[o + k] < m) m = g[o + k];
+    t[o + xx] = m;
+  }
+  for (let xx = 0; xx < w; xx++) for (let y = 0; y < h; y++) {
+    let m = 255;
+    for (let k = Math.max(0, y - r), e = Math.min(h - 1, y + r); k <= e; k++) if (t[k * w + xx] < m) m = t[k * w + xx];
+    const i = (y * w + xx) * 4; d[i] = d[i + 1] = d[i + 2] = m; d[i + 3] = 255;
+  }
+  x.putImageData(im, 0, 0);
+  return c;
+}
+
 // Banner: Text quer über einen langen Streifen. Die Buchstaben sind fast so hoch wie das Papier breit,
 // der Streifen so lang wie der Text. Gelesen wird mit dem Streifen quer vor sich (Anfang = was zuerst herauskommt).
 function banner({ text, font, fx, width }) {
@@ -425,5 +451,5 @@ function testPattern(W, dpi, title) {
   return fromCanvas(c);
 }
 
-return { FRAMES, FONTS, compose, banner, scale, layout, forPrint, toCanvas, fromCanvas, frameThumb, testPattern, itemSize };
+return { FRAMES, FONTS, compose, banner, thicken, scale, layout, forPrint, toCanvas, fromCanvas, frameThumb, testPattern, itemSize };
 })();

@@ -1,5 +1,5 @@
 /* Druckfrisch – App-Logik */
-const APP_VERSION = '1.2.2';
+const APP_VERSION = '1.2.5';
 {
 const $ = id => document.getElementById(id);
 const $$ = s => document.querySelectorAll(s);
@@ -481,7 +481,7 @@ const DB = (() => {
   let p;
   const open = () => p || (p = new Promise((res, rej) => { const r = indexedDB.open('druckfrisch', 1); r.onupgradeneeded = () => r.result.createObjectStore('prints', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
   const tx = async (mode, fn) => { const db = await open(); return new Promise((res, rej) => { const t = db.transaction('prints', mode), st = t.objectStore('prints'); const out = fn(st); t.oncomplete = () => res(out && out.result); t.onerror = () => rej(t.error); }); };
-  return { put: v => tx('readwrite', s => s.put(v)), all: () => tx('readonly', s => s.getAll()), del: id => tx('readwrite', s => s.delete(id)) };
+  return { put: v => tx('readwrite', s => s.put(v)), all: () => tx('readonly', s => s.getAll()), del: id => tx('readwrite', s => s.delete(id)), clear: () => tx('readwrite', s => s.clear()), count: () => tx('readonly', s => s.count()) };
 })();
 async function saveHistory(img, mode) {
   const c = Render.toCanvas(img, document.createElement('canvas'), [0, 0, 0]);
@@ -564,6 +564,7 @@ function fillParents() {
   const sw = $('p-swatches'); sw.innerHTML = '';
   for (const [k, [c]] of Object.entries(ACCENTS)) { const b = document.createElement('button'); b.type = 'button'; b.style.background = c; b.setAttribute('aria-label', ACCENT_NAMES[k]); b.setAttribute('aria-pressed', S.accent === k); b.addEventListener('click', () => { saveS({ accent: k }); applyLook(); fillParents(); }); sw.append(b); }
   $('p-version').textContent = APP_VERSION;
+  DB.count().then(n => { $('p-prints').textContent = n ? `${n} ${n === 1 ? 'Bild' : 'Bilder'} gespeichert` : 'keine Bilder gespeichert'; $('p-clear').disabled = !n; }).catch(() => {});
   fillMagicParents();
   $('p-pin').textContent = S.pin ? 'PIN ändern' : 'PIN festlegen';
   $('p-pin-hint').textContent = 'Zahnrad 2 Sekunden drücken, dann ' + (S.pin ? 'PIN' : 'Rechenaufgabe');
@@ -593,6 +594,13 @@ for (const [k, id] of HEATS) $('p-' + id).addEventListener('input', e => { const
 [1, 2, 3].forEach(i => $('p-s' + i).addEventListener('change', () => saveS({ sizes: [1, 2, 3].map(j => Math.max(15, Math.min(150, +$('p-s' + j).value || DEFAULTS.sizes[j - 1]))) })));
 $('p-appname').addEventListener('input', e => { saveS({ appName: e.target.value.trim() || 'Druckfrisch' }); applyLook(); });
 $('p-pin').addEventListener('click', () => openGate('setpin'));
+// Bilderhistorie („Meine Drucke“) endgültig löschen – Einstellungen bleiben
+$('p-clear').addEventListener('click', async () => {
+  const n = await DB.count().catch(() => 0);
+  if (!n || !confirm(`Alle ${n} Bilder aus „Meine Drucke“ endgültig löschen?\nDas lässt sich nicht rückgängig machen.`)) return;
+  await DB.clear().catch(() => {});
+  toast('„Meine Drucke“ ist jetzt leer.'); fillParents();
+});
 $('p-proto').addEventListener('change', e => Printer.saveSettings({ proto: e.target.value }));
 const num = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(+v || 0)));
 $('p-pk-fast').addEventListener('change', e => Printer.saveSettings({ pkFast: num(e.target.value, 20, 512) }));
@@ -621,7 +629,7 @@ $('p-update').addEventListener('click', async () => {
 const MAGIC_PRESETS = [
   { id: 'kind', name: 'Kindgerecht', on: true, text: 'child-friendly, cute, wholesome, no violence, nothing scary' },
   { id: 'familie', name: 'Familienfreundlich', text: 'family-friendly, safe for all ages' },
-  { id: 'thermo', name: 'Thermodruck', on: true, text: 'black and white, bold clean outlines, high contrast, pure white background, no gray shading, simple shapes' },
+  { id: 'thermo', name: 'Thermodruck', on: true, text: 'black and white, very thick bold black outlines like a thick marker, few details, simple shapes, high contrast, pure white background, no gray shading' },
   { id: 'ausmal', name: 'Ausmalbild', text: 'coloring book page, thick black outlines, no fill, no shading' },
   { id: 'comic', name: 'Comic', text: 'cartoon comic style' },
   { id: 'strich', name: 'Strichmännchen', text: 'simple stick figure doodle, hand drawn with a black marker' },
@@ -673,23 +681,29 @@ async function doMagic() {
   magicMsg(''); $('magic-wait').hidden = false; $('magic-result').hidden = true; $('magic-go').disabled = $('talk').disabled = true;
   $('magic-wait').scrollIntoView({ behavior: 'smooth', block: 'center' });
   try {
-    const j = await magicCall('/generate', { prompt: said, suffix: magicSuffix(), translate: S.magicTr || 'vivid', model: 'flux-1-schnell', steps: 4 });
+    const j = await magicCall('/generate', { prompt: said, suffix: magicSuffix(), translate: S.magicTr || 'vivid', model: 'flux-1-schnell', steps: S.magicSteps || 4 });
     const im = new Image(); im.src = j.image; await im.decode();
-    magic.img = im; magic.said = said;
-    saveS({ magicCount: { day: today(), n: magicUsed() + 1 }, magicLast: { said, en: j.translated || '', at: Date.now() } });
-    Render.toCanvas(Render.forPrint(Render.compose({ img: im, width: printW(), frameId: 'none', look: 'foto', bright: 0 }), hdOn(), hdFloor(), hdGamma()), $('magic-canvas'));
+    // Linien für den Thermodruck verstärken (Eltern-Einstellung, Standard „dicker“)
+    const pic = Render.thicken(im, S.magicLines ?? 1, printW());
+    magic.img = pic; magic.said = said;
+    saveS({ magicCount: { day: today(), n: magicUsed() + 1 } });
+    magicLogAdd({ said, en: j.translated || '', via: j.via || '', ms: j.ms, steps: S.magicSteps || 4 });
+    Render.toCanvas(Render.forPrint(Render.compose({ img: pic, width: printW(), frameId: 'none', look: 'foto', bright: 0 }), hdOn(), hdFloor(), hdGamma()), $('magic-canvas'));
     $('magic-said').textContent = `„${said}“`;
     $('magic-result').hidden = false;
     requestAnimationFrame(() => $('magic-result').scrollIntoView({ behavior: 'smooth', block: 'start' }));
   } catch (e) {
     const key = MAGIC_MSG[e.code] ? e.code : (navigator.onLine ? 'other' : 'offline');
     magicMsg(MAGIC_MSG[key](e.word));
+    magicLogAdd({ said, err: e.code === 'blocked' ? (e.word ? `gesperrt (Wortfilter: „${e.word}“)` : 'gesperrt (KI-Sicherheitsprüfung)') : e.code || e.message });
   } finally { $('magic-wait').hidden = true; $('talk').disabled = false; paintMagic(); }
 }
 $('magic-go').addEventListener('click', doMagic);
 $('magic-again').addEventListener('click', doMagic);
 $('magic-in').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); doMagic(); } });
-$('magic-take').addEventListener('click', () => { if (magic.img) openEditor(shrink(magic.img, magic.img.naturalWidth, magic.img.naturalHeight)); });
+$('magic-take').addEventListener('click', () => { if (magic.img) openEditor(shrink(magic.img, magic.img.width, magic.img.height)); });
+// Protokoll der letzten 10 Zauber-Anfragen (nur auf dem Tablet, für die Eltern)
+function magicLogAdd(e) { saveS({ magicLog: [{ at: Date.now(), ...e }, ...(S.magicLog || [])].slice(0, 10) }); }
 
 // Sprechen: nur solange der Knopf gedrückt ist (wie ein Walkie-Talkie).
 // Android-Besonderheiten: (1) Das Mikrofon darf beim ersten Mal nur nach einem vollständigen Antippen
@@ -770,10 +784,12 @@ talk.addEventListener('click', async () => {
 /* ---------- Eltern: Zauberbilder ---------- */
 function fillMagicParents() {
   $('k-on').checked = !!S.magicOn; $('k-url').value = S.magicUrl || ''; $('k-token').value = S.magicToken || '';
-  $('k-limit').value = S.magicLimit || 10; $('k-tr').value = S.magicTr || 'vivid'; $('k-extra').value = S.magicExtra || '';
-  const used = magicUsed(), last = S.magicLast;
+  $('k-limit').value = S.magicLimit || 10; $('k-tr').value = S.magicTr || 'vivid'; $('k-steps').value = S.magicSteps || 4; $('k-extra').value = S.magicExtra || '';
+  const used = magicUsed();
+  $('k-lines').value = String(S.magicLines ?? 1);
   $('k-speech').textContent = sp.diag.length ? sp.diag.slice(-8).join('\n') : 'noch nichts aufgenommen';
-  $('k-today').textContent = (used ? `heute ${used} gezaubert` : 'heute noch keine') + (last ? ` · zuletzt: „${last.said}“${last.en ? ' → ' + last.en : ''}` : '');
+  $('k-today').textContent = used ? `heute ${used} gezaubert` : 'heute noch keine';
+  renderMagicLog();
   const box = $('k-presets'); box.innerHTML = '';
   for (const p of MAGIC_PRESETS) {
     const l = document.createElement('label'); l.title = p.text;
@@ -787,7 +803,22 @@ $('k-url').addEventListener('change', e => { saveS({ magicUrl: e.target.value.tr
 $('k-token').addEventListener('change', e => saveS({ magicToken: e.target.value }));
 $('k-limit').addEventListener('change', e => saveS({ magicLimit: Math.max(1, Math.min(100, Math.round(+e.target.value) || 10)) }));
 $('k-tr').addEventListener('change', e => saveS({ magicTr: e.target.value }));
+$('k-steps').addEventListener('change', e => saveS({ magicSteps: Math.max(1, Math.min(8, Math.round(+e.target.value) || 4)) }));
 $('k-extra').addEventListener('change', e => saveS({ magicExtra: e.target.value }));
+$('k-lines').addEventListener('change', e => saveS({ magicLines: +e.target.value }));
+function renderMagicLog() {
+  const box = $('k-log'), list = S.magicLog || [];
+  box.innerHTML = list.length ? '' : '<p class="note">Noch nichts gezaubert.</p>';
+  for (const e of list) {
+    const d = new Date(e.at), row = document.createElement('div'); row.className = 'k-log-row' + (e.err ? ' err' : '');
+    const when = d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+    const b = document.createElement('b'); b.textContent = `„${e.said}“`;
+    const sm = document.createElement('small');
+    sm.textContent = e.err ? `${when} · nicht gezaubert: ${e.err}` : `${when} · ${e.en ? '→ ' + e.en : ''}${e.via ? ' · ' + e.via : ''}${e.ms ? ' · ' + (e.ms / 1000).toFixed(1) + ' s' : ''}${e.steps ? ' · ' + e.steps + ' Schritte' : ''}`;
+    row.append(b, sm); box.append(row);
+  }
+}
+$('k-log-clear').addEventListener('click', () => { saveS({ magicLog: [] }); renderMagicLog(); });
 $('k-test').addEventListener('click', async () => {
   if (!S.magicUrl) return toast('Erst die Worker-Adresse eintragen.');
   $('k-status').textContent = 'prüfe …';
@@ -796,6 +827,13 @@ $('k-test').addEventListener('click', async () => {
     $('k-status').textContent = e.code === 'bad_token' ? 'App-Token stimmt nicht' : e.code === 'origin_not_allowed' ? 'Diese Seite fehlt in ALLOWED_ORIGINS'
       : 'nicht erreichbar (Adresse oder ALLOWED_ORIGINS prüfen – ohne Repo-Namen)';
   }
+});
+
+/* ---------- App schließen ---------- */
+// Android erlaubt einer Web-App nicht immer, sich selbst zu schließen. Klappt es nicht, gibt es einen Hinweis.
+$('close-app').addEventListener('click', () => {
+  window.close();
+  setTimeout(() => { if (!document.hidden) toast('Zum Schließen vom unteren Rand nach oben wischen oder die Zurück-Taste nutzen.', 5000); }, 400);
 });
 
 /* ---------- Start ---------- */
