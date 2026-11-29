@@ -1,5 +1,5 @@
 /* Druckfrisch – App-Logik */
-const APP_VERSION = '1.2.1';
+const APP_VERSION = '1.2.2';
 {
 const $ = id => document.getElementById(id);
 const $$ = s => document.querySelectorAll(s);
@@ -658,6 +658,8 @@ function paintMagic() {
   if (!left) magicMsg(MAGIC_MSG.daily_limit());
 }
 function openMagic() {
+  // Jedes Mal frisch anfangen: leeres Feld, kein altes Bild
+  $('magic-in').value = ''; $('magic-result').hidden = true; magic.img = null;
   magicMsg(''); paintMagic();
   show('s-magic');
 }
@@ -689,37 +691,80 @@ $('magic-again').addEventListener('click', doMagic);
 $('magic-in').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); doMagic(); } });
 $('magic-take').addEventListener('click', () => { if (magic.img) openEditor(shrink(magic.img, magic.img.naturalWidth, magic.img.naturalHeight)); });
 
-// Sprechen: nur solange der Knopf gedrückt ist (wie ein Walkie-Talkie)
+// Sprechen: nur solange der Knopf gedrückt ist (wie ein Walkie-Talkie).
+// Android-Besonderheiten: (1) Das Mikrofon darf beim ersten Mal nur nach einem vollständigen Antippen
+// freigegeben werden → dann einmal antippen lassen und die Freigabe über getUserMedia holen.
+// (2) Die Erkennung endet bei jeder Sprechpause von selbst → solange der Finger drauf ist, neu starten.
 const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-let talkRec = null, talkT0 = 0, talkBase = '', talkStopping = false;
-function talkStop() {
-  if (!talkRec || talkStopping) return;
-  talkStopping = true;
-  const short = performance.now() - talkT0 < 500;
-  $('talk').classList.remove('live'); $('talk-txt').textContent = 'Gedrückt halten und sprechen';
-  // Chrome liefert die letzten Wörter kurz nach dem Loslassen – deshalb stop() statt abort()
-  if (short) { talkRec.abort(); toast('Gedrückt halten und dabei sprechen.'); } else talkRec.stop();
-}
 const talk = $('talk');
+const sp = { rec: null, held: false, t0: 0, text: '', needPerm: false, diag: [] };
+const spLog = m => { sp.diag.push(new Date().toLocaleTimeString() + ' ' + m); if (sp.diag.length > 30) sp.diag.shift(); };
+function talkUi(live) { talk.classList.toggle('live', live); $('talk-txt').textContent = live ? 'Ich höre zu …' : 'Gedrückt halten und sprechen'; }
+function startRec() {
+  const rec = new SpeechRec(); sp.rec = rec;
+  rec.lang = 'de-DE'; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
+  rec.part = '';
+  rec.onstart = () => spLog('Start');
+  rec.onresult = ev => {
+    let fin = '', tmp = '';
+    for (const r of ev.results) (r.isFinal ? (fin += r[0].transcript) : (tmp += r[0].transcript));
+    rec.part = fin || tmp;
+    $('magic-in').value = (sp.text + ' ' + (fin + tmp)).replace(/\s+/g, ' ').trim();
+  };
+  rec.onerror = ev => {
+    spLog('Fehler: ' + ev.error);
+    if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
+      sp.needPerm = true; sp.held = false; talkUi(false);
+      magicMsg('Bitte einmal kurz auf den Knopf tippen und das Mikrofon erlauben.');
+    } else if (ev.error === 'network') magicMsg('Zum Sprechen braucht das Tablet Internet. Du kannst auch schreiben.');
+  };
+  rec.onend = () => {
+    spLog('Ende');
+    if (rec.part) sp.text = (sp.text + ' ' + rec.part).replace(/\s+/g, ' ').trim();
+    if (sp.rec === rec) sp.rec = null;
+    if (sp.held) { try { startRec(); } catch (e) { spLog('Neustart: ' + e.message); sp.held = false; talkUi(false); } } // Pause beim Sprechen
+    else talkUi(false);
+  };
+  rec.start();
+}
+function talkRelease() {
+  if (!sp.held) return;
+  sp.held = false;
+  const short = performance.now() - sp.t0 < 400;
+  talkUi(false);
+  if (!sp.rec) return;
+  if (short && !$('magic-in').value.trim()) { sp.rec.abort(); if (!sp.needPerm) toast('Gedrückt halten und dabei sprechen.'); }
+  else sp.rec.stop(); // stop() statt abort(): die letzten Wörter kommen kurz nach dem Loslassen
+}
 if (!SpeechRec) { talk.disabled = true; $('talk-txt').textContent = 'Sprechen geht hier nicht – bitte schreiben'; }
 talk.addEventListener('contextmenu', e => e.preventDefault());
 talk.addEventListener('pointerdown', e => {
-  if (!SpeechRec || talkRec) return;
+  if (!SpeechRec || sp.held || sp.needPerm) return;
   e.preventDefault();
-  talkRec = new SpeechRec(); talkRec.lang = 'de-DE'; talkRec.interimResults = true; talkRec.continuous = true;
-  talkBase = ''; talkT0 = performance.now(); talkStopping = false;
-  talkRec.onresult = ev => { let t = ''; for (const r of ev.results) t += r[0].transcript; $('magic-in').value = (talkBase + t).trim(); };
-  talkRec.onerror = ev => { if (ev.error === 'not-allowed') magicMsg('Das Mikrofon ist nicht erlaubt. Bitte einen Erwachsenen fragen.'); };
-  talkRec.onend = () => { talkRec = null; talk.classList.remove('live'); $('talk-txt').textContent = 'Gedrückt halten und sprechen'; };
-  try { talkRec.start(); } catch { talkRec = null; return; }
-  magicMsg(''); talk.classList.add('live'); $('talk-txt').textContent = 'Ich höre zu …';
+  sp.held = true; sp.t0 = performance.now(); sp.text = ''; $('magic-in').value = '';
+  magicMsg(''); talkUi(true);
+  if (sp.rec) { try { sp.rec.abort(); } catch {} sp.rec = null; }
+  try { startRec(); } catch (err) { spLog('Start fehlgeschlagen: ' + err.message); sp.held = false; talkUi(false); sp.needPerm = true; magicMsg('Bitte einmal kurz auf den Knopf tippen und das Mikrofon erlauben.'); }
 });
-['pointerup', 'pointercancel'].forEach(ev => talk.addEventListener(ev, talkStop));
+['pointerup', 'pointercancel'].forEach(ev => talk.addEventListener(ev, talkRelease));
 // Finger vom Knopf gerutscht → Aufnahme beenden
 talk.addEventListener('pointermove', e => {
-  if (!talkRec) return;
+  if (!sp.held) return;
   const r = talk.getBoundingClientRect();
-  if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) talkStop();
+  if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) talkRelease();
+});
+// Einmal antippen = Mikrofon-Freigabe holen (ein Klick gilt auf Android als „echte“ Nutzeraktion)
+talk.addEventListener('click', async () => {
+  if (!sp.needPerm) return;
+  try {
+    const st = await navigator.mediaDevices.getUserMedia({ audio: true });
+    st.getTracks().forEach(t => t.stop());
+    sp.needPerm = false; spLog('Mikrofon erlaubt');
+    magicMsg('Das Mikrofon ist bereit. Jetzt gedrückt halten und sprechen.');
+  } catch (err) {
+    spLog('Mikrofon verweigert: ' + err.name);
+    magicMsg('Das Mikrofon ist gesperrt. Ein Erwachsener kann es in den Android-Einstellungen für diese App erlauben.');
+  }
 });
 
 /* ---------- Eltern: Zauberbilder ---------- */
@@ -727,6 +772,7 @@ function fillMagicParents() {
   $('k-on').checked = !!S.magicOn; $('k-url').value = S.magicUrl || ''; $('k-token').value = S.magicToken || '';
   $('k-limit').value = S.magicLimit || 10; $('k-tr').value = S.magicTr || 'vivid'; $('k-extra').value = S.magicExtra || '';
   const used = magicUsed(), last = S.magicLast;
+  $('k-speech').textContent = sp.diag.length ? sp.diag.slice(-8).join('\n') : 'noch nichts aufgenommen';
   $('k-today').textContent = (used ? `heute ${used} gezaubert` : 'heute noch keine') + (last ? ` · zuletzt: „${last.said}“${last.en ? ' → ' + last.en : ''}` : '');
   const box = $('k-presets'); box.innerHTML = '';
   for (const p of MAGIC_PRESETS) {
