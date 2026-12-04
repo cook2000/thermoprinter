@@ -1,5 +1,5 @@
 /* Druckfrisch – App-Logik */
-const APP_VERSION = '1.3.0-beta3';
+const APP_VERSION = '1.3.0-beta4';
 {
 const $ = id => document.getElementById(id);
 const $$ = s => document.querySelectorAll(s);
@@ -115,6 +115,23 @@ $('file').addEventListener('change', e => { loadFile(e.target.files[0]); e.targe
 $('t-kamera').addEventListener('click', () => show('s-camera'));
 
 /* ---------- Kamera ---------- */
+// Für die Eltern: welche Auflösung liefert die Kamera wirklich? (je Kamera, zuletzt gesehen)
+function ratioName(w, h) {
+  const r = Math.max(w, h) / Math.min(w, h);
+  return Math.abs(r - 4 / 3) < 0.03 ? '4:3' : Math.abs(r - 16 / 9) < 0.03 ? '16:9' : Math.abs(r - 1) < 0.03 ? '1:1' : r.toFixed(2).replace('.', ',') + ':1';
+}
+function noteCamera(v) {
+  const save = () => {
+    if (!v.videoWidth) return;
+    const quer = window.matchMedia('(orientation: landscape)').matches;
+    saveS({ camInfo: { ...(S.camInfo || {}), [facing]: { w: v.videoWidth, h: v.videoHeight, quer, at: Date.now() } } });
+  };
+  if (v.videoWidth) save(); else v.addEventListener('loadedmetadata', save, { once: true });
+}
+function camInfoText() {
+  const ci = S.camInfo || {}, part = (k, name) => ci[k] ? `${name} ${ci[k].w} × ${ci[k].h} (${ratioName(ci[k].w, ci[k].h)}, Tablet ${ci[k].quer ? 'quer' : 'hochkant'})` : null;
+  return [part('environment', 'Rückseite'), part('user', 'Vorderseite')].filter(Boolean).join(' · ') || 'noch nicht benutzt – einmal die Kamera öffnen';
+}
 let stream = null, facing = 'environment', camView = 'print', camTimer = null;
 async function startCam() {
   const v = $('video'), msg = $('camMsg'); msg.hidden = true;
@@ -122,6 +139,7 @@ async function startCam() {
   try {
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false });
     v.srcObject = stream; await v.play().catch(() => {});
+    noteCamera(v);
     camLoop();
   } catch (e) {
     msg.textContent = e.name === 'NotAllowedError' ? 'Die Kamera ist nicht erlaubt. Eltern: in Chrome für diese Seite die Kamera erlauben.' : 'Die Kamera lässt sich gerade nicht öffnen.';
@@ -632,6 +650,7 @@ function fillParents() {
   const sw = $('p-swatches'); sw.innerHTML = '';
   for (const [k, [c]] of Object.entries(ACCENTS)) { const b = document.createElement('button'); b.type = 'button'; b.style.background = c; b.setAttribute('aria-label', ACCENT_NAMES[k]); b.setAttribute('aria-pressed', S.accent === k); b.addEventListener('click', () => { saveS({ accent: k }); applyLook(); fillParents(); }); sw.append(b); }
   $('p-version').textContent = APP_VERSION;
+  $('p-cam').textContent = camInfoText();
   DB.count().then(n => { $('p-prints').textContent = n ? `${n} ${n === 1 ? 'Bild' : 'Bilder'} gespeichert` : 'keine Bilder gespeichert'; $('p-clear').disabled = !n; }).catch(() => {});
   fillMagicParents();
   $('p-pin').textContent = S.pin ? 'PIN ändern' : 'PIN festlegen';
