@@ -146,8 +146,8 @@
 <!-- ========== Drucken ========== -->
 <section class="screen" id="s-print" hidden>
   <header class="bar"><button class="back" data-back type="button"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Zurück</button></header>
-  <h1 class="title">Worauf druckst du?</h1>
-  <div class="paper-choice">
+  <h1 class="title" id="print-title">Worauf druckst du?</h1>
+  <div class="paper-choice" id="paper-choice">
     <button type="button" class="choice" data-mode="roll">
       <svg width="60" height="60" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" aria-hidden="true"><ellipse cx="14" cy="16" rx="8" ry="10"/><ellipse cx="14" cy="16" rx="3" ry="4"/><path d="M14 6h22a8 10 0 0 1 0 20H22M22 26v16l3-2 3 2 3-2 3 2 3-2 3 2V26"/></svg>
       <span><b>Rolle</b><small>normales Papier</small></span>
@@ -232,7 +232,8 @@
     <label class="range-row" id="p-heat-hd-row">Hitze Schön<input type="range" id="p-heat-hd" min="0" max="100" value="100"><output id="o-heat-hd">100</output></label>
     <button class="btn line-btn wide" id="p-test" type="button">Testdruck: Lineal und 16 Graustufen</button>
     <p class="note">Der Testdruck kommt einmal pro Modus. Gut ist die Hitze, wenn die Graustufen-Leiste gleichmäßig von hell nach dunkel verläuft. <b>Schnell:</b> Laufen die dunklen Felder zu einer schwarzen Fläche zusammen, Hitze verringern. <b>Schön:</b> Sind viele helle Felder weiß und ist Schwarz eher braun, Hitze erhöhen. Bewährt beim MXW01: Schnell 70, Schön 100.</p>
-    <div class="line"><span class="grow">Sticker-Größen in mm<small>an dein Stickerpapier anpassen</small></span>
+    <label class="line toggle"><span class="grow">Stickerpapier verwenden<small>aus: es wird immer auf die Rolle gedruckt, die Auswahl „Rolle / Sticker“ verschwindet</small></span><input type="checkbox" id="p-sticker"><i></i></label>
+    <div class="line" id="p-sizes-row"><span class="grow">Sticker-Größen in mm<small>an dein Stickerpapier anpassen</small></span>
       <span class="trio"><input type="number" id="p-s1" min="15" max="150" value="30" aria-label="Klein in mm"><input type="number" id="p-s2" min="15" max="150" value="50" aria-label="Mittel in mm"><input type="number" id="p-s3" min="15" max="150" value="80" aria-label="Groß in mm"></span></div>
   </section>
 

@@ -1,5 +1,5 @@
 /* Druckfrisch – App-Logik */
-const APP_VERSION = '1.3.0-beta';
+const APP_VERSION = '1.3.0-beta3';
 {
 const $ = id => document.getElementById(id);
 const $$ = s => document.querySelectorAll(s);
@@ -468,8 +468,13 @@ $('to-print').addEventListener('click', () => { ed.sel = -1; placeSel(); openPri
 /* ---------- Drucken ---------- */
 const pr = { comp: null, mode: S.lastMode, size: 1, count: 1 };
 // Banner geht nur auf der Rolle (als Sticker würde er winzig)
-function openPrint(compFn, opts = {}) { pr.comp = compFn; pr.count = 1; pr.banner = !!opts.banner; if (pr.banner) pr.mode = 'roll'; renderPrintUI(); show('s-print'); }
+// Stickerpapier kann im Eltern-Bereich ausgeschaltet werden (S.stickerPaper === false) – dann immer Rolle
+const stickerOn = () => S.stickerPaper !== false;
+function openPrint(compFn, opts = {}) { pr.comp = compFn; pr.count = 1; pr.banner = !!opts.banner; if (pr.banner || !stickerOn()) pr.mode = 'roll'; renderPrintUI(); show('s-print'); }
 function renderPrintUI() {
+  if (!stickerOn()) pr.mode = 'roll';
+  $('paper-choice').hidden = !stickerOn();
+  $('print-title').textContent = stickerOn() ? 'Worauf druckst du?' : 'Fertig zum Drucken?';
   $$('.choice').forEach(b => { b.setAttribute('aria-pressed', b.dataset.mode === pr.mode); b.disabled = pr.banner && b.dataset.mode === 'sticker'; });
   $('quality-group').hidden = !canHD();
   $$('[data-quality]').forEach(b => b.setAttribute('aria-pressed', b.dataset.quality === S.quality));
@@ -622,6 +627,7 @@ function fillParents() {
   for (const [k, id] of HEATS) { $('p-' + id).value = S[k]; $('o-' + id).textContent = S[k]; }
   $('p-heat-hd-row').hidden = !canHD();
   S.sizes.forEach((v, i) => $('p-s' + (i + 1)).value = v);
+  $('p-sticker').checked = stickerOn(); $('p-sizes-row').hidden = !stickerOn();
   $('p-appname').value = S.appName;
   const sw = $('p-swatches'); sw.innerHTML = '';
   for (const [k, [c]] of Object.entries(ACCENTS)) { const b = document.createElement('button'); b.type = 'button'; b.style.background = c; b.setAttribute('aria-label', ACCENT_NAMES[k]); b.setAttribute('aria-pressed', S.accent === k); b.addEventListener('click', () => { saveS({ accent: k }); applyLook(); fillParents(); }); sw.append(b); }
@@ -654,6 +660,7 @@ $('p-test').addEventListener('click', async () => {
 const HEATS = [['heatFast', 'heat-fast'], ['heatHD', 'heat-hd']];
 for (const [k, id] of HEATS) $('p-' + id).addEventListener('input', e => { const v = +e.target.value; $('o-' + id).textContent = v; saveS({ [k]: v }); });
 [1, 2, 3].forEach(i => $('p-s' + i).addEventListener('change', () => saveS({ sizes: [1, 2, 3].map(j => Math.max(15, Math.min(150, +$('p-s' + j).value || DEFAULTS.sizes[j - 1]))) })));
+$('p-sticker').addEventListener('change', e => { saveS({ stickerPaper: e.target.checked }); fillParents(); });
 $('p-appname').addEventListener('input', e => { saveS({ appName: e.target.value.trim() || 'Druckfrisch' }); applyLook(); });
 $('p-pin').addEventListener('click', () => openGate('setpin'));
 // Bilderhistorie („Meine Drucke“) endgültig löschen – Einstellungen bleiben
