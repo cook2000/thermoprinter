@@ -95,6 +95,11 @@ small{display:block;font-size:15px;color:var(--mute);font-weight:400}
 #editPaper{position:relative}
 #editPreview{touch-action:none;cursor:grab}
 .sel{position:absolute;left:0;top:0;border:3px dashed var(--blue);border-radius:10px;pointer-events:none;transform-origin:center}
+/* Griffe: Papierkorb oben rechts, Größe unten rechts, Drehen unten links. Sie drehen mit dem Rahmen, ihr Symbol bleibt aufrecht (--r). */
+.sel-h{pointer-events:auto;position:absolute;width:56px;height:56px;border-radius:50%;border:3px solid #fff;background:var(--blue);color:#fff;display:grid;place-items:center;box-shadow:0 4px 12px rgba(0,0,0,.25);touch-action:none;padding:0}
+.sel-h svg,.sel-del svg{transform:rotate(calc(-1 * var(--r, 0rad)))}
+.sel-size{right:-28px;bottom:-28px;cursor:nwse-resize}
+.sel-rot{left:-28px;bottom:-28px;cursor:grab}
 .sel-del{pointer-events:auto;position:absolute;top:-28px;right:-28px;width:56px;height:56px;border-radius:50%;border:3px solid #fff;background:var(--ink);color:#fff;display:grid;place-items:center;box-shadow:0 4px 12px rgba(0,0,0,.25)}
 .edit-hint{margin:-6px 0 8px;text-align:center;font-size:15px;color:var(--mute)}
 .cats{display:flex;gap:10px;overflow-x:auto;padding-bottom:2px}
@@ -239,3 +244,81 @@ details.card[open]{gap:14px}
 .k-log-row.err{background:#ffe5e0}
 .line.col .row-head{display:flex;justify-content:space-between;align-items:center}
 .gear.close{margin-left:auto}
+
+/* =====================================================================
+   Querformat (Tablet quer, ab 1.3.0): links Bild, rechts Bedienung,
+   möglichst ohne Scrollen. Hochformat bleibt unverändert.
+   ===================================================================== */
+@media (orientation: landscape) and (min-width: 900px) {
+  #app{max-width:1600px}
+  .screen{gap:16px;padding-top:max(8px,env(safe-area-inset-top));padding-bottom:max(18px,env(safe-area-inset-bottom))}
+  .bar{min-height:56px;padding-top:max(6px,env(safe-area-inset-top));padding-bottom:6px}
+  .hero{font-size:clamp(32px,3.6vw,44px)}
+  .hero br{display:none}
+  .title{font-size:clamp(28px,3vw,36px)}
+
+  /* Start: Kacheln in einer Reihe, „Meine Drucke“ darunter */
+  .tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+  .tiles.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .tile{min-height:0;height:clamp(200px,38dvh,300px);padding:24px}
+  .tile.wide,.tiles.four .tile.wide{grid-column:auto;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:0;padding:24px;min-height:0;height:clamp(200px,38dvh,300px)}
+  .tile.wide .aa{width:auto;text-align:left}
+  .tile svg{width:64px;height:64px}
+  .tile b{font-size:clamp(24px,2.5vw,32px)}
+  .tile small{font-size:16px}
+  .recent{margin-top:0}
+  .recent-row{grid-template-columns:repeat(6,minmax(0,1fr))}
+  .recent-row>:nth-child(n){display:flex}
+  .thumb{max-height:22dvh}
+
+  /* Kamera: Sucher links, Bedienleiste senkrecht rechts */
+  #s-camera:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) 150px;grid-template-rows:auto minmax(0,1fr);height:100dvh;box-sizing:border-box;column-gap:20px}
+  #s-camera .bar{grid-column:1;grid-row:1;margin-right:0}
+  #s-camera .viewfinder{grid-column:1;grid-row:2;min-height:0}
+  #s-camera .cam-bar{grid-column:2;grid-row:1 / span 2;flex-direction:column-reverse;justify-content:center;gap:56px;padding:0}
+
+  /* Gestalten: Vorschau links, Reiter-Panel rechts (scrollt bei Bedarf in sich) */
+  #s-editor:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(420px,46%);grid-template-rows:auto minmax(0,1fr) auto;height:100dvh;box-sizing:border-box;column-gap:28px;padding-bottom:max(18px,env(safe-area-inset-bottom))}
+  #s-editor .bar{grid-column:1 / -1}
+  #s-editor .stage{grid-column:1;grid-row:2;min-height:0;padding:0}
+  #s-editor .edit-hint{grid-column:1;grid-row:3;margin:0}
+  #s-editor .panel{grid-column:2;grid-row:2 / span 2;margin:0;border-radius:32px;overflow-y:auto;min-height:0;padding:20px 22px}
+  #s-editor .paper{width:auto;max-width:100%}
+  #s-editor .paper canvas{height:auto;max-width:none} /* Breite setzt fitEditPreview() */
+  .frames{grid-auto-flow:row;grid-template-columns:repeat(4,minmax(0,1fr));overflow:visible}
+
+  /* Drucken: Vorschau links, alle Optionen und der Knopf rechts */
+  #s-print:not([hidden]){display:grid;grid-template-columns:minmax(280px,36%) minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr) auto;height:100dvh;box-sizing:border-box;column-gap:36px;row-gap:16px}
+  #s-print .bar{grid-column:1 / -1}
+  #s-print .title{grid-column:2;grid-row:2;margin:0}
+  #s-print .paper-choice{grid-column:2;grid-row:3;gap:14px}
+  #s-print .choice{flex-direction:row;align-items:center;padding:14px 18px;gap:14px}
+  #s-print .choice svg{width:48px;height:48px;flex:none}
+  #s-print .print-body{display:contents}
+  #s-print .print-opts{grid-column:2;grid-row:4;gap:16px;min-height:0;overflow-y:auto}
+  #s-print .print-opts h2{margin-bottom:8px}
+  #s-print .sizes{flex-direction:row}
+  #s-print .sizes button{flex:1;min-height:56px}
+  #s-print .print-preview{grid-column:1;grid-row:2 / span 4;align-self:center;margin:0}
+  #s-print .paper.small{width:min(300px,100%);max-height:calc(100dvh - 150px)}
+  #s-print .print-foot{grid-column:2;grid-row:5;margin:0;gap:10px}
+  #s-print .btn.huge{min-height:84px}
+
+  /* Zaubern: Wunsch links, Bild rechts */
+  #s-magic:not([hidden]){display:grid;grid-template-columns:minmax(0,46%) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto auto auto;height:100dvh;box-sizing:border-box;column-gap:40px;row-gap:16px}
+  #s-magic .bar{grid-column:1 / -1}
+  #s-magic .title{grid-column:1;grid-row:2;margin:0}
+  #s-magic .talk-wrap{grid-column:1;grid-row:3;min-height:0}
+  #s-magic .talk{width:min(220px,34dvh)}
+  #s-magic .field{grid-column:1;grid-row:4}
+  #s-magic #magic-go{grid-column:1;grid-row:5;min-height:80px}
+  #s-magic .magic-msg{grid-column:1;grid-row:6}
+  #s-magic .magic-wait,#s-magic .magic-result{grid-column:2;grid-row:2 / span 5;align-self:center}
+  #s-magic .magic-result .paper{width:auto}
+  #s-magic .magic-result .paper canvas{width:auto;max-width:100%;max-height:calc(100dvh - 300px)}
+
+  /* Meine Drucke: mehr pro Reihe; Eltern-Bereich zweispaltig (Scrollen hier in Ordnung) */
+  .history{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
+  #s-parents:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;column-gap:20px}
+  #s-parents .bar{grid-column:1 / -1}
+}

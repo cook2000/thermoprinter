@@ -1,5 +1,5 @@
 /* Druckfrisch – App-Logik */
-const APP_VERSION = '1.2.5';
+const APP_VERSION = '1.3.0';
 {
 const $ = id => document.getElementById(id);
 const $$ = s => document.querySelectorAll(s);
@@ -115,6 +115,23 @@ $('file').addEventListener('change', e => { loadFile(e.target.files[0]); e.targe
 $('t-kamera').addEventListener('click', () => show('s-camera'));
 
 /* ---------- Kamera ---------- */
+// Für die Eltern: welche Auflösung liefert die Kamera wirklich? (je Kamera, zuletzt gesehen)
+function ratioName(w, h) {
+  const r = Math.max(w, h) / Math.min(w, h);
+  return Math.abs(r - 4 / 3) < 0.03 ? '4:3' : Math.abs(r - 16 / 9) < 0.03 ? '16:9' : Math.abs(r - 1) < 0.03 ? '1:1' : r.toFixed(2).replace('.', ',') + ':1';
+}
+function noteCamera(v) {
+  const save = () => {
+    if (!v.videoWidth) return;
+    const quer = window.matchMedia('(orientation: landscape)').matches;
+    saveS({ camInfo: { ...(S.camInfo || {}), [facing]: { w: v.videoWidth, h: v.videoHeight, quer, at: Date.now() } } });
+  };
+  if (v.videoWidth) save(); else v.addEventListener('loadedmetadata', save, { once: true });
+}
+function camInfoText() {
+  const ci = S.camInfo || {}, part = (k, name) => ci[k] ? `${name} ${ci[k].w} × ${ci[k].h} (${ratioName(ci[k].w, ci[k].h)}, Tablet ${ci[k].quer ? 'quer' : 'hochkant'})` : null;
+  return [part('environment', 'Rückseite'), part('user', 'Vorderseite')].filter(Boolean).join(' · ') || 'noch nicht benutzt – einmal die Kamera öffnen';
+}
 let stream = null, facing = 'environment', camView = 'print', camTimer = null;
 async function startCam() {
   const v = $('video'), msg = $('camMsg'); msg.hidden = true;
@@ -122,6 +139,7 @@ async function startCam() {
   try {
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false });
     v.srcObject = stream; await v.play().catch(() => {});
+    noteCamera(v);
     camLoop();
   } catch (e) {
     msg.textContent = e.name === 'NotAllowedError' ? 'Die Kamera ist nicht erlaubt. Eltern: in Chrome für diese Seite die Kamera erlauben.' : 'Die Kamera lässt sich gerade nicht öffnen.';
@@ -194,7 +212,7 @@ let renderQueued = false;
 function renderEdit() {
   if (renderQueued) return;
   renderQueued = true;
-  requestAnimationFrame(() => { renderQueued = false; if (ed.img) { view(comp(printW()), $('editPreview')); placeSel(); } });
+  requestAnimationFrame(() => { renderQueued = false; if (ed.img) { view(comp(printW()), $('editPreview')); fitEditPreview(); placeSel(); } });
 }
 
 /* ---------- Sticker setzen, auswählen, ziehen, drehen ---------- */
@@ -223,14 +241,65 @@ function addSticker(id) {
   $('edit-hint').hidden = false;
   renderEdit();
 }
+// Querformat: Vorschau so groß wie der freie Platz links erlaubt (Hochformat: CSS-Breite wie bisher)
+const quer = window.matchMedia('(orientation: landscape) and (min-width: 900px)');
+function fitEditPreview() {
+  const c = $('editPreview'), stage = $('editPaper').parentElement;
+  if (!quer.matches || !c.width || !stage.clientWidth) { c.style.width = ''; return; }
+  const k = Math.min((stage.clientWidth - 8) / c.width, (stage.clientHeight - 44) / c.height);
+  c.style.width = Math.max(120, Math.floor(c.width * k)) + 'px';
+}
+quer.addEventListener('change', () => { fitEditPreview(); placeSel(); });
+window.addEventListener('resize', () => { fitEditPreview(); placeSel(); });
 // Auswahlrahmen über der Vorschau (gehört nicht zum Druck)
 function placeSel() {
   const box = $('sel'), it = ed.items[ed.sel], c = $('editPreview');
   if (!it || !c.width || ed.banner) { box.hidden = true; return; }
-  const k = c.clientWidth / 384, d = Render.itemSize(it), w = d.w * k + 12, h = d.h * k + 12;
+  // Mindestgröße, damit sich die drei Griffe bei kleinen Stickern nicht überdecken
+  const k = c.clientWidth / 384, d = Render.itemSize(it), w = Math.max(96, d.w * k + 12), h = Math.max(96, d.h * k + 12);
   box.hidden = false;
   box.style.width = w + 'px'; box.style.height = h + 'px';
   box.style.transform = `translate(${c.offsetLeft + it.x * k - w / 2}px, ${c.offsetTop + it.y * k - h / 2}px) rotate(${it.r}rad)`;
+  box.style.setProperty('--r', it.r + 'rad');
+}
+
+/* Griffe zum Vergrößern und Drehen (einfacher als zwei Finger) */
+// Mitte des ausgewählten Elements in Bildschirmkoordinaten
+function selCenter(it) {
+  const c = $('editPreview'), r = c.getBoundingClientRect(), k = r.width / 384;
+  return { x: r.left + it.x * k, y: r.top + it.y * k };
+}
+let handle = null; // {kind:'size'|'rot', start:{s,r}, d0, a0, moved}
+function handleDown(kind, e) {
+  const it = ed.items[ed.sel]; if (!it) return;
+  e.preventDefault(); e.stopPropagation();
+  e.currentTarget.setPointerCapture(e.pointerId);
+  const c = selCenter(it), dx = e.clientX - c.x, dy = e.clientY - c.y;
+  handle = { kind, start: { s: it.s, r: it.r }, d0: Math.hypot(dx, dy) || 1, a0: Math.atan2(dy, dx), moved: false };
+}
+function handleMove(e) {
+  if (!handle) return;
+  const it = ed.items[ed.sel]; if (!it) return;
+  if (!handle.moved) { undoStack.push({ ...snap(), items: snap().items.map((x, i) => i === ed.sel ? { ...x, ...handle.start } : x) }); $('undo').disabled = false; handle.moved = true; }
+  const c = selCenter(it), dx = e.clientX - c.x, dy = e.clientY - c.y;
+  if (handle.kind === 'size') {
+    it.s = Math.max(it.kind === 'text' ? 12 : 30, Math.min(600, handle.start.s * Math.hypot(dx, dy) / handle.d0));
+  } else {
+    let r = handle.start.r + Math.atan2(dy, dx) - handle.a0;
+    // Leicht einrasten bei 0°, 90°, 180°, 270°
+    const q = Math.round(r / (Math.PI / 2)) * (Math.PI / 2);
+    if (Math.abs(r - q) < 0.1) r = q;
+    it.r = r;
+  }
+  renderEdit();
+}
+const handleUp = () => { handle = null; };
+for (const [id, kind] of [['sel-size', 'size'], ['sel-rot', 'rot']]) {
+  const b = $(id);
+  b.addEventListener('pointerdown', e => handleDown(kind, e));
+  b.addEventListener('pointermove', handleMove);
+  b.addEventListener('pointerup', handleUp);
+  b.addEventListener('pointercancel', handleUp);
 }
 $('sel-del').addEventListener('click', e => {
   e.stopPropagation();
@@ -417,8 +486,13 @@ $('to-print').addEventListener('click', () => { ed.sel = -1; placeSel(); openPri
 /* ---------- Drucken ---------- */
 const pr = { comp: null, mode: S.lastMode, size: 1, count: 1 };
 // Banner geht nur auf der Rolle (als Sticker würde er winzig)
-function openPrint(compFn, opts = {}) { pr.comp = compFn; pr.count = 1; pr.banner = !!opts.banner; if (pr.banner) pr.mode = 'roll'; renderPrintUI(); show('s-print'); }
+// Stickerpapier kann im Eltern-Bereich ausgeschaltet werden (S.stickerPaper === false) – dann immer Rolle
+const stickerOn = () => S.stickerPaper !== false;
+function openPrint(compFn, opts = {}) { pr.comp = compFn; pr.count = 1; pr.banner = !!opts.banner; if (pr.banner || !stickerOn()) pr.mode = 'roll'; renderPrintUI(); show('s-print'); }
 function renderPrintUI() {
+  if (!stickerOn()) pr.mode = 'roll';
+  $('paper-choice').hidden = !stickerOn();
+  $('print-title').textContent = stickerOn() ? 'Worauf druckst du?' : 'Fertig zum Drucken?';
   $$('.choice').forEach(b => { b.setAttribute('aria-pressed', b.dataset.mode === pr.mode); b.disabled = pr.banner && b.dataset.mode === 'sticker'; });
   $('quality-group').hidden = !canHD();
   $$('[data-quality]').forEach(b => b.setAttribute('aria-pressed', b.dataset.quality === S.quality));
@@ -468,10 +542,21 @@ async function runPrint(img, heat, label, done = true) {
 }
 $('ov-home').addEventListener('click', () => { $('printing').hidden = true; home(); });
 $('ov-again').addEventListener('click', () => { $('printing').hidden = true; });
+// Längs drucken: Wird das Tablet beim Drucken quer gehalten und ist das Bild breiter als hoch,
+// kommt es um 90° gedreht und damit größer aufs Papier. Rahmen, Sticker und Text drehen mit.
+// Die Vorschau bleibt aufrecht (Wunsch Holger). Banner sind schon gedreht.
+const tabletQuer = () => window.matchMedia('(orientation: landscape)').matches;
+function lengthwise(comp) {
+  return w => {
+    const probe = comp(w);
+    if (probe.w <= probe.h) return probe;
+    return Render.rotateCW(comp(Math.round(w * probe.w / probe.h)), w);
+  };
+}
 $('do-print').addEventListener('click', async () => {
   if (!(await connectForPrint())) return;
-  const W = printW(), hd = hdOn();
-  const img = Render.forPrint(Render.layout(pr.comp, { mode: pr.mode, W, dpi: dpiOf(W), stickerMm: S.sizes[pr.size], count: pr.count }), hd, hdFloor(), hdGamma());
+  const W = printW(), hd = hdOn(), comp = !pr.banner && tabletQuer() ? lengthwise(pr.comp) : pr.comp;
+  const img = Render.forPrint(Render.layout(comp, { mode: pr.mode, W, dpi: dpiOf(W), stickerMm: S.sizes[pr.size], count: pr.count }), hd, hdFloor(), hdGamma());
   const ok = await runPrint(img, hd ? S.heatHD : S.heatFast, hd ? 'Druckt in Schön … das dauert etwas.' : 'Druckt …');
   if (ok) saveHistory(pr.comp(W), pr.mode).catch(() => {});
 });
@@ -560,10 +645,12 @@ function fillParents() {
   for (const [k, id] of HEATS) { $('p-' + id).value = S[k]; $('o-' + id).textContent = S[k]; }
   $('p-heat-hd-row').hidden = !canHD();
   S.sizes.forEach((v, i) => $('p-s' + (i + 1)).value = v);
+  $('p-sticker').checked = stickerOn(); $('p-sizes-row').hidden = !stickerOn();
   $('p-appname').value = S.appName;
   const sw = $('p-swatches'); sw.innerHTML = '';
   for (const [k, [c]] of Object.entries(ACCENTS)) { const b = document.createElement('button'); b.type = 'button'; b.style.background = c; b.setAttribute('aria-label', ACCENT_NAMES[k]); b.setAttribute('aria-pressed', S.accent === k); b.addEventListener('click', () => { saveS({ accent: k }); applyLook(); fillParents(); }); sw.append(b); }
   $('p-version').textContent = APP_VERSION;
+  $('p-cam').textContent = camInfoText();
   DB.count().then(n => { $('p-prints').textContent = n ? `${n} ${n === 1 ? 'Bild' : 'Bilder'} gespeichert` : 'keine Bilder gespeichert'; $('p-clear').disabled = !n; }).catch(() => {});
   fillMagicParents();
   $('p-pin').textContent = S.pin ? 'PIN ändern' : 'PIN festlegen';
@@ -592,6 +679,7 @@ $('p-test').addEventListener('click', async () => {
 const HEATS = [['heatFast', 'heat-fast'], ['heatHD', 'heat-hd']];
 for (const [k, id] of HEATS) $('p-' + id).addEventListener('input', e => { const v = +e.target.value; $('o-' + id).textContent = v; saveS({ [k]: v }); });
 [1, 2, 3].forEach(i => $('p-s' + i).addEventListener('change', () => saveS({ sizes: [1, 2, 3].map(j => Math.max(15, Math.min(150, +$('p-s' + j).value || DEFAULTS.sizes[j - 1]))) })));
+$('p-sticker').addEventListener('change', e => { saveS({ stickerPaper: e.target.checked }); fillParents(); });
 $('p-appname').addEventListener('input', e => { saveS({ appName: e.target.value.trim() || 'Druckfrisch' }); applyLook(); });
 $('p-pin').addEventListener('click', () => openGate('setpin'));
 // Bilderhistorie („Meine Drucke“) endgültig löschen – Einstellungen bleiben

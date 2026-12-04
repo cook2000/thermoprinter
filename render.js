@@ -338,6 +338,17 @@ function compose({ img, width, frameId, caption, look, bright, items }) {
 }
 
 // Bild auf andere Breite skalieren (nächster Nachbar) – für „Nochmal drucken“
+// Um 90° im Uhrzeigersinn drehen (wie beim Banner: Streifen quer halten, Anfang links).
+// Ergebnis genau `width` breit (mittig auffüllen bzw. beschneiden, falls um einen Punkt daneben).
+function rotateCW(src, width) {
+  const w = src.h, h = src.w, out = new Uint8Array(width * h), ox = Math.floor((width - w) / 2);
+  for (let y = 0; y < src.h; y++) for (let x = 0; x < src.w; x++) {
+    const nx = src.h - 1 - y + ox, ny = x;
+    if (nx >= 0 && nx < width) out[ny * width + nx] = src.ink[y * src.w + x];
+  }
+  return { ink: out, w: width, h };
+}
+
 function scale(src, width) {
   if (src.w === width) return src;
   const k = src.w / width, h = Math.max(1, Math.round(src.h / k)), ink = new Uint8Array(width * h);
@@ -451,5 +462,5 @@ function testPattern(W, dpi, title) {
   return fromCanvas(c);
 }
 
-return { FRAMES, FONTS, compose, banner, thicken, scale, layout, forPrint, toCanvas, fromCanvas, frameThumb, testPattern, itemSize };
+return { FRAMES, FONTS, compose, banner, thicken, rotateCW, scale, layout, forPrint, toCanvas, fromCanvas, frameThumb, testPattern, itemSize };
 })();
