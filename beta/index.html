@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f3ec">
+<title>Druckfrisch</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bangers&family=Gochi+Hand&family=Pacifico&family=Permanent+Marker&family=Press+Start+2P&family=Rubik+Mono+One&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app">
+
+<!-- ========== Start ========== -->
+<section class="screen" id="s-start">
+  <header class="bar">
+    <div class="brand">
+      <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><rect x="6" y="4" width="28" height="22" rx="6" fill="#1d1b18"/><path d="M11 22h18v14l-3-2-3 2-3-2-3 2-3-2-3 2z" fill="#fff" stroke="#1d1b18" stroke-width="2.5" stroke-linejoin="round"/><circle cx="28" cy="11" r="2.5" fill="var(--acc)"/></svg>
+      <span class="app-name">Druckfrisch</span>
+    </div>
+    <button class="pill status" data-status type="button"><span class="dot"></span><span class="txt">…</span></button>
+    <button class="gear close" id="close-app" type="button" aria-label="App schließen"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <button class="gear" id="gear" type="button" aria-label="Eltern-Bereich (2 Sekunden drücken)">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      <svg class="ring" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="23"/></svg>
+    </button>
+  </header>
+  <h1 class="hero">Was druckst <br>du heute?</h1>
+  <div class="tiles">
+    <button class="tile pink" id="t-foto" type="button">
+      <svg width="80" height="80" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="9" width="38" height="30" rx="6"/><path d="M9 35l10-11 7 7 5-5 8 9"/><circle cx="33" cy="18" r="4"/></svg>
+      <span><b>Foto</b><small>aus der Galerie</small></span>
+    </button>
+    <button class="tile tq" id="t-kamera" type="button">
+      <svg width="80" height="80" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" aria-hidden="true"><path d="M5 16a4 4 0 0 1 4-4h6l3-5h12l3 5h6a4 4 0 0 1 4 4v20a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z"/><circle cx="24" cy="25" r="8"/></svg>
+      <span><b>Kamera</b><small>jetzt knipsen</small></span>
+    </button>
+    <button class="tile blue wide" id="t-text" type="button">
+      <span class="aa">Aa</span>
+      <span><b>Text</b><small>mit witzigen Schriften</small></span>
+    </button>
+    <button class="tile lila" id="t-magic" type="button" hidden>
+      <svg width="80" height="80" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 40L30 18"/><path d="M27 15l6 6"/><path d="M36 6v6M33 9h6M40 20v4M38 22h4M20 6v4M18 8h4"/></svg>
+      <span><b>Zaubern</b><small>Bild aus Worten</small></span>
+    </button>
+  </div>
+  <section class="recent">
+    <div class="row-head"><h2>Meine Drucke</h2><button class="link" id="to-history" type="button">Alle ansehen</button></div>
+    <div class="recent-row" id="recent"></div>
+  </section>
+</section>
+
+<!-- ========== Kamera ========== -->
+<section class="screen dark" id="s-camera" hidden>
+  <header class="bar">
+    <button class="back" data-back type="button"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Zurück</button>
+    <div class="seg" role="group" aria-label="Ansicht">
+      <button type="button" data-cam-view="color">Farbe</button>
+      <button type="button" data-cam-view="print" aria-pressed="true">Wie gedruckt</button>
+    </div>
+  </header>
+  <div class="viewfinder">
+    <video id="video" playsinline muted autoplay></video>
+    <canvas id="camPreview"></canvas>
+    <p class="vf-msg" id="camMsg" hidden></p>
+    <span class="vf-hint">So sieht es gedruckt aus</span>
+  </div>
+  <footer class="cam-bar">
+    <button class="cam-side" id="cam-gallery" type="button" aria-label="Foto aus der Galerie"><svg width="40" height="40" viewBox="0 0 48 48" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="9" width="38" height="30" rx="6"/><path d="M9 35l10-11 7 7 5-5 8 9"/></svg></button>
+    <button class="shutter" id="shutter" type="button" aria-label="Foto aufnehmen"><span></span></button>
+    <button class="cam-side" id="cam-switch" type="button" aria-label="Kamera wechseln"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.5 6.2L3 16M3 21v-5h5"/></svg></button>
+  </footer>
+</section>
+
+<!-- ========== Gestalten ========== -->
+<section class="screen" id="s-editor" hidden>
+  <header class="bar">
+    <button class="back" data-back type="button"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Zurück</button>
+    <span class="grow"></span>
+    <button class="round" id="undo" type="button" aria-label="Rückgängig" disabled><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button>
+    <button class="btn blue" id="to-print" type="button">Weiter</button>
+  </header>
+  <div class="stage"><div class="paper" id="editPaper"><canvas id="editPreview"></canvas>
+    <div class="sel" id="sel" hidden><button class="sel-del" id="sel-del" type="button" aria-label="Löschen"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button><button class="sel-h sel-size" id="sel-size" type="button" aria-label="Größer oder kleiner ziehen"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg></button><button class="sel-h sel-rot" id="sel-rot" type="button" aria-label="Drehen"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button></div>
+  </div></div>
+  <p class="edit-hint" id="edit-hint" hidden>Antippen zum Auswählen · ziehen zum Verschieben · mit zwei Fingern drehen und größer machen</p>
+  <section class="panel">
+    <div class="tabs" role="tablist">
+      <button role="tab" type="button" data-tab="frame" aria-selected="true">Rahmen</button>
+      <button role="tab" type="button" data-tab="stickers" aria-selected="false">Smileys</button>
+      <button role="tab" type="button" data-tab="text" aria-selected="false">Text</button>
+      <button role="tab" type="button" data-tab="look" aria-selected="false">Look</button>
+    </div>
+    <div data-pane="frame">
+      <div class="frames" id="frames"></div>
+      <label class="field">Beschriftung<input id="caption" maxlength="40" placeholder="z. B. Mein Hund Bello" autocomplete="off"></label>
+    </div>
+    <div data-pane="stickers" hidden>
+      <div class="cats" id="sticker-cats" role="group" aria-label="Kategorie"></div>
+      <div class="sticker-grid" id="sticker-grid"></div>
+    </div>
+    <div data-pane="text" hidden>
+      <div id="text-format" hidden>
+        <div class="cats" role="group" aria-label="Format">
+          <button type="button" data-format="zettel">Zettel</button>
+          <button type="button" data-format="banner">Banner</button>
+        </div>
+        <p class="note" id="banner-hint" hidden>Banner: Riesenbuchstaben quer über einen langen Streifen, zum Aufhängen.</p>
+      </div>
+      <div class="text-row">
+        <label class="field grow">Dein Text<input id="text-in" maxlength="40" placeholder="z. B. Hallo Oma!" autocomplete="off" enterkeyhint="done"></label>
+        <button class="btn line-btn" id="text-new" type="button">+ Neuer Text</button>
+      </div>
+      <div class="fonts" id="fonts"></div>
+      <div class="effects" id="effects" role="group" aria-label="Effekt">
+        <button type="button" data-fx="normal"><span class="fx-normal">Aa</span>Normal</button>
+        <button type="button" data-fx="umriss"><span class="fx-umriss">Aa</span>Umriss</button>
+        <button type="button" data-fx="negativ"><span class="fx-negativ">Aa</span>Negativ</button>
+      </div>
+      <label class="slider" id="text-size-row">Größe
+        <span class="small-a" aria-hidden="true">A</span>
+        <input type="range" id="text-size" min="16" max="160" value="56" aria-label="Textgröße">
+        <span class="big-a" aria-hidden="true">A</span>
+      </label>
+    </div>
+    <div data-pane="look" hidden>
+      <div class="looks" id="looks">
+        <button type="button" data-look="foto"><canvas width="120" height="90"></canvas><span>Foto</span></button>
+        <button type="button" data-look="comic"><canvas width="120" height="90"></canvas><span>Comic</span></button>
+        <button type="button" data-look="umriss"><canvas width="120" height="90"></canvas><span>Umriss</span></button>
+      </div>
+      <label class="slider">Helligkeit
+        <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="#8a8478"/></svg>
+        <input type="range" id="bright" min="-50" max="50" value="0" aria-label="Helligkeit">
+        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </label>
+      <button class="link quiet" id="reset-look" type="button">Zurücksetzen auf Automatik</button>
+    </div>
+  </section>
+</section>
+
+<!-- ========== Drucken ========== -->
+<section class="screen" id="s-print" hidden>
+  <header class="bar"><button class="back" data-back type="button"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Zurück</button></header>
+  <h1 class="title">Worauf druckst du?</h1>
+  <div class="paper-choice">
+    <button type="button" class="choice" data-mode="roll">
+      <svg width="60" height="60" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" aria-hidden="true"><ellipse cx="14" cy="16" rx="8" ry="10"/><ellipse cx="14" cy="16" rx="3" ry="4"/><path d="M14 6h22a8 10 0 0 1 0 20H22M22 26v16l3-2 3 2 3-2 3 2 3-2 3 2V26"/></svg>
+      <span><b>Rolle</b><small>normales Papier</small></span>
+    </button>
+    <button type="button" class="choice" data-mode="sticker">
+      <svg width="60" height="60" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" aria-hidden="true"><path d="M8 8h32v20L28 40H8z"/><path d="M28 40V28h12"/><circle cx="19" cy="20" r="2" fill="currentColor"/><circle cx="29" cy="20" r="2" fill="currentColor"/><path d="M18 27q6 5 12 0"/></svg>
+      <span><b>Sticker</b><small>Klebepapier mit Schneidelinie</small></span>
+    </button>
+  </div>
+  <div class="print-body">
+    <div class="print-opts">
+      <div id="quality-group" hidden>
+        <h2>Wie soll es aussehen?</h2>
+        <div class="sizes" id="quality">
+          <button type="button" data-quality="hd">Schön <span>weiche Grautöne</span></button>
+          <button type="button" data-quality="fast">Schnell <span>flott und kräftig</span></button>
+        </div>
+      </div>
+      <div id="size-group">
+        <h2>Größe</h2>
+        <div class="sizes" id="sizes"></div>
+      </div>
+      <div>
+        <h2>Wie oft?</h2>
+        <div class="stepper"><button type="button" class="round big" id="minus" aria-label="Weniger">−</button><output id="count">1</output><button type="button" class="round big" id="plus" aria-label="Mehr">+</button></div>
+      </div>
+    </div>
+    <figure class="print-preview"><div class="paper small"><canvas id="printPreview"></canvas></div><figcaption id="cutHint">Entlang der gestrichelten Linie schneiden</figcaption></figure>
+  </div>
+  <div class="print-foot">
+    <p class="statusline" data-status><span class="dot"></span><span class="txt">…</span></p>
+    <button class="btn pink huge" id="do-print" type="button">
+      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6z"/></svg>
+      <span id="print-label">Drucken</span>
+    </button>
+  </div>
+</section>
+
+<!-- ========== Zaubern (KI-Bilder) ========== -->
+<section class="screen" id="s-magic" hidden>
+  <header class="bar"><button class="back" data-back type="button"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Zurück</button><span class="grow"></span><span class="magic-left" id="magic-left"></span></header>
+  <h1 class="title">Was soll ich zaubern?</h1>
+  <div class="talk-wrap">
+    <button class="talk" id="talk" type="button"><svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span id="talk-txt">Gedrückt halten und sprechen</span></button>
+  </div>
+  <label class="field">… oder hier schreiben<input id="magic-in" maxlength="200" placeholder="z. B. Ein Nilpferd, das über ein Gartentor springt" autocomplete="off" enterkeyhint="go"></label>
+  <button class="btn pink huge" id="magic-go" type="button"><svg width="36" height="36" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" aria-hidden="true"><path d="M8 40L30 18M27 15l6 6M36 6v6M33 9h6M40 20v4M38 22h4"/></svg><span>Zaubern</span></button>
+  <p class="magic-msg" id="magic-msg" hidden></p>
+  <div class="magic-wait" id="magic-wait" hidden><div class="spin"></div><p>Ich zaubere …</p></div>
+  <div class="magic-result" id="magic-result" hidden>
+    <div class="paper"><canvas id="magic-canvas"></canvas></div>
+    <p class="said" id="magic-said"></p>
+    <div class="row2"><button class="btn line-btn" id="magic-again" type="button">Nochmal anders</button><button class="btn blue" id="magic-take" type="button">Das nehme ich</button></div>
+  </div>
+</section>
+
+<!-- ========== Meine Drucke ========== -->
+<section class="screen" id="s-history" hidden>
+  <header class="bar"><button class="back" data-back type="button"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Zurück</button></header>
+  <h1 class="title">Meine Drucke</h1>
+  <div class="history" id="history"></div>
+  <p class="empty" id="history-empty" hidden>Noch nichts gedruckt. Alles bleibt auf diesem Tablet, kein Konto nötig.</p>
+</section>
+
+<!-- ========== Eltern ========== -->
+<section class="screen grown" id="s-parents" hidden>
+  <header class="bar">
+    <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+    <h1 class="grow">Eltern-Bereich</h1>
+    <button class="btn dark" data-back type="button">Fertig</button>
+  </header>
+
+  <section class="card">
+    <h2>Drucker</h2>
+    <div class="line"><span class="dot" id="p-dot"></span><span class="grow"><b id="p-name">Kein Drucker eingerichtet</b><small id="p-info"></small></span><button class="btn line-btn" id="p-setup" type="button">Einrichten</button></div>
+    <label class="line toggle"><span class="grow">Automatisch verbinden<small id="p-auto-hint">Kind sieht keine Geräteliste</small></span><input type="checkbox" id="p-auto" checked><i></i></label>
+  </section>
+
+  <section class="card">
+    <h2>Hitze und Papier</h2>
+    <label class="range-row">Hitze Schnell<input type="range" id="p-heat-fast" min="0" max="100" value="70"><output id="o-heat-fast">70</output></label>
+    <label class="range-row" id="p-heat-hd-row">Hitze Schön<input type="range" id="p-heat-hd" min="0" max="100" value="100"><output id="o-heat-hd">100</output></label>
+    <button class="btn line-btn wide" id="p-test" type="button">Testdruck: Lineal und 16 Graustufen</button>
+    <p class="note">Der Testdruck kommt einmal pro Modus. Gut ist die Hitze, wenn die Graustufen-Leiste gleichmäßig von hell nach dunkel verläuft. <b>Schnell:</b> Laufen die dunklen Felder zu einer schwarzen Fläche zusammen, Hitze verringern. <b>Schön:</b> Sind viele helle Felder weiß und ist Schwarz eher braun, Hitze erhöhen. Bewährt beim MXW01: Schnell 70, Schön 100.</p>
+    <div class="line"><span class="grow">Sticker-Größen in mm<small>an dein Stickerpapier anpassen</small></span>
+      <span class="trio"><input type="number" id="p-s1" min="15" max="150" value="30" aria-label="Klein in mm"><input type="number" id="p-s2" min="15" max="150" value="50" aria-label="Mittel in mm"><input type="number" id="p-s3" min="15" max="150" value="80" aria-label="Groß in mm"></span></div>
+  </section>
+
+  <section class="card">
+    <h2>Zauberbilder (KI)</h2>
+    <label class="line toggle"><span class="grow">Zaubern erlauben<small>Kachel „Zaubern“ auf der Startseite</small></span><input type="checkbox" id="k-on"><i></i></label>
+    <label class="line"><span class="grow">Worker-Adresse<small>aus der Cloudflare-Einrichtung (ki/ANLEITUNG.md)</small></span><input type="url" id="k-url" placeholder="https://….workers.dev"></label>
+    <label class="line"><span class="grow">App-Token</span><input type="password" id="k-token" autocomplete="off"></label>
+    <div class="line"><span class="grow">Verbindung<small id="k-status">noch nicht geprüft</small></span><button class="btn line-btn" id="k-test" type="button">Testen</button></div>
+    <label class="line"><span class="grow">Bilder pro Tag<small id="k-today">heute noch keine</small></span><input type="number" id="k-limit" min="1" max="100"></label>
+    <label class="line"><span class="grow">Übersetzung<small>Ausschmücken ergänzt freundliche Details</small></span><select id="k-tr"><option value="vivid">Klug + ausschmücken</option><option value="smart">Klug (genau)</option></select></label>
+    <label class="line"><span class="grow">Linien<small>werden für den Thermodruck verstärkt</small></span><select id="k-lines"><option value="0">normal</option><option value="1">dicker</option><option value="2">sehr dick</option></select></label>
+    <label class="line"><span class="grow">Qualität (Schritte)<small>1–8 · mehr = sauberere Linien, etwa 1 s länger, mehr Cloudflare-Kontingent</small></span><input type="number" id="k-steps" min="1" max="8"></label>
+    <div class="line col"><span>Feste Ergänzungen</span><div class="k-presets" id="k-presets"></div></div>
+    <label class="line"><span class="grow">Eigene Ergänzung<small>Englisch, wird an jedes Bild angehängt</small></span><input type="text" id="k-extra" placeholder="z. B. with a big smile"></label>
+    <div class="line col"><span class="row-head"><span>Letzte 10 Zauber-Anfragen</span><button class="link" id="k-log-clear" type="button">Liste leeren</button></span><div class="k-log" id="k-log"></div></div>
+    <div class="line col"><span>Spracheingabe – letzte Ereignisse<small> (zur Fehlersuche)</small></span><pre class="log" id="k-speech"></pre></div>
+    <p class="note">Geschützt durch Wortfilter, die Ergänzung „Kindgerecht“ und das Tageslimit. Das fertige Bild prüft kein Anbieter automatisch.</p>
+  </section>
+
+  <section class="card">
+    <h2>App</h2>
+    <label class="line"><span class="grow">Name der App</span><input id="p-appname" maxlength="20" value="Druckfrisch"></label>
+    <div class="line"><span class="grow">Akzentfarbe</span><span class="swatches" id="p-swatches"></span></div>
+    <div class="line"><span class="grow">Version <b id="p-version"></b><small>aktualisiert sich beim Start selbst</small></span><button class="btn line-btn" id="p-update" type="button">Jetzt aktualisieren</button></div>
+    <div class="line"><span class="grow">Meine Drucke<small id="p-prints">…</small></span><button class="btn line-btn" id="p-clear" type="button">Alle löschen</button></div>
+    <div class="line"><span class="grow">Zugang<small id="p-pin-hint">Zahnrad 2 Sekunden drücken, dann Rechenaufgabe</small></span><button class="btn line-btn" id="p-pin" type="button">PIN festlegen</button></div>
+  </section>
+
+  <details class="card">
+    <summary>Erweitert</summary>
+    <label class="line"><span class="grow">Protokoll</span><select id="p-proto"><option value="auto">Automatisch</option><option value="gb">Klassisch (Fun Print, GB, MX)</option><option value="mxw">MXW01</option></select></label>
+    <label class="line"><span class="grow">Druckbreite<small>Automatisch: 384 Pixel beim MXW01, sonst 576</small></span>
+      <select id="p-width"><option value="auto">Automatisch</option><option value="384">384 px · 203 dpi</option><option value="576">576 px · 300 dpi</option><option value="custom">eigene …</option></select></label>
+    <label class="line" id="p-custom-row" hidden><span class="grow">Eigene Breite in Pixel<small>Wert aus dem Testdruck-Lineal</small></span><input type="number" id="p-custom" min="128" max="1024" step="8" value="576"></label>
+    <label class="line"><span class="grow">Schnell: Paketgröße (Byte)<small>MXW01: 48 = eine Zeile</small></span><input type="number" id="p-pk-fast" min="20" max="512"></label>
+    <label class="line"><span class="grow">Schnell: Pause zwischen Paketen (ms)</span><input type="number" id="p-dl-fast" min="0" max="100"></label>
+    <label class="line"><span class="grow">Schön: Paketgröße (Byte)<small>96 = halbe Zeile; 192 kommt nicht an</small></span><input type="number" id="p-pk-hd" min="20" max="512"></label>
+    <label class="line"><span class="grow">Schön: Pause zwischen Paketen (ms)<small>Tablet: 10 bewährt. Zu langsam bricht der Drucker ab.</small></span><input type="number" id="p-dl-hd" min="0" max="100"></label>
+    <label class="line"><span class="grow">Schön: hellste sichtbare Stufe<small>Stufen darunter druckt der Drucker kaum (1–14). Hellere Töne werden fein gerastert.</small></span><input type="number" id="p-hdfloor" min="1" max="14"></label>
+    <label class="line"><span class="grow">Schön: Mitteltöne<small>0,6 = Standard. Kleiner = Mitteltöne heller, größer = dunkler (0,3–1,5).</small></span><input type="number" id="p-hdgamma" min="0.3" max="1.5" step="0.05"></label>
+    <label class="line toggle"><span class="grow">Bitreihenfolge umkehren<small>falls der Druck gespiegelt ist</small></span><input type="checkbox" id="p-flip"><i></i></label>
+    <button class="btn line-btn wide" id="p-forget" type="button">Drucker vergessen</button>
+    <pre class="log" id="p-log"></pre>
+  </details>
+</section>
+
+<!-- ========== Druckvorgang ========== -->
+<div class="overlay" id="printing" hidden>
+  <div class="ov-card">
+    <div class="ov-anim"><svg viewBox="0 0 120 120" width="120" height="120" aria-hidden="true"><rect x="20" y="20" width="80" height="44" rx="14" fill="#1d1b18"/><rect class="sheet" x="34" y="56" width="52" height="40" fill="#fff" stroke="#1d1b18" stroke-width="4"/><circle cx="84" cy="34" r="5" fill="var(--acc)"/></svg></div>
+    <p id="ov-text">Druckt …</p>
+    <progress id="ov-prog" max="1" value="0"></progress>
+    <div class="ov-done" id="ov-done" hidden>
+      <button class="btn pink" id="ov-home" type="button"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>Zum Start</button>
+      <button class="btn line-btn" id="ov-again" type="button">Nochmal drucken</button>
+    </div>
+  </div>
+</div>
+
+<!-- ========== Eltern-Sperre ========== -->
+<div class="overlay" id="gate" hidden>
+  <form class="ov-card" id="gate-form">
+    <h2 id="gate-q">Was ist 7 × 8?</h2>
+    <input id="gate-a" inputmode="numeric" autocomplete="off" aria-label="Antwort">
+    <div class="row2"><button class="btn line-btn" type="button" id="gate-cancel">Abbrechen</button><button class="btn dark" type="submit">Öffnen</button></div>
+  </form>
+</div>
+
+<div class="toast" id="toast" role="status" hidden></div>
+<input type="file" id="file" accept="image/*" hidden>
+</div>
+<script src="stickers.js"></script>
+<script src="render.js"></script>
+<script src="printer.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
