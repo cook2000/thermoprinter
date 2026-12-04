@@ -462,5 +462,16 @@ function testPattern(W, dpi, title) {
   return fromCanvas(c);
 }
 
-return { FRAMES, FONTS, compose, banner, thicken, rotateCW, scale, layout, forPrint, toCanvas, fromCanvas, frameThumb, testPattern, itemSize };
+// Helligkeit für das fertige Bild (Drucken-Bildschirm): ändert nur die Mitteltöne,
+// Weiß bleibt weiß, Schwarz bleibt schwarz (Rahmen, Schrift, Linien bleiben kräftig). b: -50 dunkler … 50 heller
+function lighten(img, b) {
+  if (!b) return img;
+  const g = Math.pow(2, b / 50), lut = new Uint8Array(256);
+  for (let i = 0; i < 256; i++) lut[i] = Math.round(255 * Math.pow(i / 255, g));
+  const src = img.ink, ink = new Uint8Array(src.length);
+  for (let i = 0; i < src.length; i++) ink[i] = lut[src[i]];
+  return { ...img, ink };
+}
+
+return { FRAMES, FONTS, compose, banner, thicken, rotateCW, scale, layout, forPrint, toCanvas, fromCanvas, frameThumb, testPattern, itemSize, lighten };
 })();

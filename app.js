@@ -1,5 +1,5 @@
 /* Druckfrisch – App-Logik */
-const APP_VERSION = '1.3.0';
+const APP_VERSION = '1.3.1';
 {
 const $ = id => document.getElementById(id);
 const $$ = s => document.querySelectorAll(s);
@@ -31,7 +31,15 @@ function applyLook() {
 
 /* ---------- Kleinkram ---------- */
 let toastT;
-function toast(msg, ms = 3500) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, ms); }
+// action (optional): { label, fn } – Knopf in der Meldung, z. B. „Rückgängig“
+function toast(msg, ms = 3500, action) {
+  const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, ms);
+  if (action) {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = action.label;
+    b.addEventListener('click', () => { clearTimeout(toastT); t.hidden = true; action.fn(); });
+    t.append(b);
+  }
+}
 const nextFrame = () => new Promise(r => requestAnimationFrame(() => r()));
 
 /* ---------- Navigation ---------- */
@@ -484,11 +492,13 @@ $('reset-look').addEventListener('click', () => { pushUndo(); ed.look = 'foto'; 
 $('to-print').addEventListener('click', () => { ed.sel = -1; placeSel(); openPrint(comp, { banner: ed.banner }); });
 
 /* ---------- Drucken ---------- */
-const pr = { comp: null, mode: S.lastMode, size: 1, count: 1 };
+const pr = { comp: null, mode: S.lastMode, size: 1, count: 1, bright: 0 };
+// Helligkeit vom Drucken-Bildschirm wirkt auf das fertige Bild (auch bei „Nochmal“ und Zauberbildern)
+const prComp = w => Render.lighten(pr.comp(w), pr.bright);
 // Banner geht nur auf der Rolle (als Sticker würde er winzig)
 // Stickerpapier kann im Eltern-Bereich ausgeschaltet werden (S.stickerPaper === false) – dann immer Rolle
 const stickerOn = () => S.stickerPaper !== false;
-function openPrint(compFn, opts = {}) { pr.comp = compFn; pr.count = 1; pr.banner = !!opts.banner; if (pr.banner || !stickerOn()) pr.mode = 'roll'; renderPrintUI(); show('s-print'); }
+function openPrint(compFn, opts = {}) { pr.comp = compFn; pr.count = 1; pr.bright = 0; $('pr-bright').value = 0; pr.banner = !!opts.banner; if (pr.banner || !stickerOn()) pr.mode = 'roll'; renderPrintUI(); show('s-print'); }
 function renderPrintUI() {
   if (!stickerOn()) pr.mode = 'roll';
   $('paper-choice').hidden = !stickerOn();
@@ -507,9 +517,18 @@ function renderPrintUI() {
   $('cutHint').textContent = pr.mode === 'sticker' ? 'Entlang der gestrichelten Linie schneiden' : 'So kommt es aus dem Drucker';
   $('count').textContent = pr.count;
   $('print-label').textContent = pr.mode === 'sticker' ? `${pr.count} Sticker drucken` : pr.count > 1 ? `${pr.count}× drucken` : 'Drucken';
-  const W = printW();
-  requestAnimationFrame(() => view(Render.layout(pr.comp, { mode: pr.mode, W, dpi: dpiOf(W), stickerMm: S.sizes[pr.size], count: Math.min(pr.count, 2) }), $('printPreview')));
+  previewPrint();
 }
+let prevQueued = false;
+function previewPrint() {
+  if (prevQueued) return; prevQueued = true;
+  requestAnimationFrame(() => {
+    prevQueued = false;
+    const W = printW();
+    view(Render.layout(prComp, { mode: pr.mode, W, dpi: dpiOf(W), stickerMm: S.sizes[pr.size], count: Math.min(pr.count, 2) }), $('printPreview'));
+  });
+}
+$('pr-bright').addEventListener('input', e => { pr.bright = +e.target.value; previewPrint(); });
 $$('.choice').forEach(b => b.addEventListener('click', () => { pr.mode = b.dataset.mode; saveS({ lastMode: pr.mode }); renderPrintUI(); }));
 $$('[data-quality]').forEach(b => b.addEventListener('click', () => { saveS({ quality: b.dataset.quality }); renderPrintUI(); }));
 $('minus').addEventListener('click', () => { pr.count = Math.max(1, pr.count - 1); renderPrintUI(); });
@@ -555,10 +574,10 @@ function lengthwise(comp) {
 }
 $('do-print').addEventListener('click', async () => {
   if (!(await connectForPrint())) return;
-  const W = printW(), hd = hdOn(), comp = !pr.banner && tabletQuer() ? lengthwise(pr.comp) : pr.comp;
+  const W = printW(), hd = hdOn(), comp = !pr.banner && tabletQuer() ? lengthwise(prComp) : prComp;
   const img = Render.forPrint(Render.layout(comp, { mode: pr.mode, W, dpi: dpiOf(W), stickerMm: S.sizes[pr.size], count: pr.count }), hd, hdFloor(), hdGamma());
   const ok = await runPrint(img, hd ? S.heatHD : S.heatFast, hd ? 'Druckt in Schön … das dauert etwas.' : 'Druckt …');
-  if (ok) saveHistory(pr.comp(W), pr.mode).catch(() => {});
+  if (ok) saveHistory(prComp(W), pr.mode).catch(() => {});
 });
 
 /* ---------- Meine Drucke (IndexedDB, nur auf diesem Gerät) ---------- */
@@ -604,9 +623,18 @@ async function renderHistory() {
     const s = document.createElement('span'); s.textContent = `${when(it.id)} · ${it.mode === 'sticker' ? 'Sticker' : 'Rolle'}`;
     const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'chip'; btn.textContent = 'Nochmal';
     btn.addEventListener('click', () => reprint(it));
-    row.append(s, btn); card.append(pic, row); box.append(card);
+    const del = document.createElement('button'); del.type = 'button'; del.className = 'trash'; del.setAttribute('aria-label', 'Löschen');
+    del.innerHTML = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
+    del.addEventListener('click', () => deletePrint(it));
+    pic.append(del); row.append(s, btn); card.append(pic, row); box.append(card);
     loadImg(it.blob).then(img => Render.toCanvas(img, c));
   }
+}
+// Einzelnes Bild löschen: sofort, ohne Nachfrage – dafür ein paar Sekunden „Rückgängig“
+async function deletePrint(it) {
+  await DB.del(it.id).catch(() => {});
+  renderHistory(); renderRecent();
+  toast('Bild gelöscht', 6000, { label: 'Rückgängig', fn: async () => { await DB.put(it).catch(() => {}); renderHistory(); renderRecent(); } });
 }
 $('to-history').addEventListener('click', () => show('s-history'));
 
