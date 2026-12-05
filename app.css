@@ -322,7 +322,7 @@ details.card[open]{gap:14px}
   #s-magic .magic-result .paper canvas{width:auto;max-width:100%;max-height:calc(100dvh - 300px)}
 
   /* Meine Drucke: mehr pro Reihe; Eltern-Bereich zweispaltig (Scrollen hier in Ordnung) */
-  .history{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
+  .history{grid-template-columns:repeat(4,minmax(0,1fr))}
   #s-parents:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;column-gap:20px}
   #s-parents .bar{grid-column:1 / -1}
 }
